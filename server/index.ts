@@ -2,7 +2,14 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadHistory, runLiveFixAudit, SCREENSHOTS_DIR } from './auditor.js';
+import {
+  computeNexusAnalytics,
+  getAuditById,
+  loadHistory,
+  runLiveFixAudit,
+  SCREENSHOTS_DIR,
+} from './auditor.js';
+import type { ViewportMode } from './types.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '..', 'dist');
@@ -10,6 +17,10 @@ const PORT = Number(process.env.PORT || 4000);
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
+
+function parseViewport(val: unknown): ViewportMode {
+  return val === 'mobile' ? 'mobile' : 'desktop';
+}
 
 app.get('/api/health', (_req, res) => {
   res.json({
@@ -24,10 +35,24 @@ app.get('/api/history', (_req, res) => {
   res.json({ items: loadHistory() });
 });
 
+app.get('/api/analytics', (_req, res) => {
+  res.json(computeNexusAnalytics());
+});
+
+app.get('/api/audit/:id', (req, res) => {
+  const item = getAuditById(req.params.id);
+  if (!item) {
+    res.status(404).json({ error: 'Audit report not found.' });
+    return;
+  }
+  res.json(item);
+});
+
 app.post('/api/audit', async (req, res) => {
   const url = typeof req.body?.url === 'string' ? req.body.url : '';
+  const viewport = parseViewport(req.body?.viewport);
   try {
-    const result = await runLiveFixAudit(url);
+    const result = await runLiveFixAudit(url, viewport);
     res.json(result);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Audit failed unexpectedly.';
@@ -37,6 +62,7 @@ app.post('/api/audit', async (req, res) => {
 
 app.get('/api/audit/stream', async (req, res) => {
   const url = typeof req.query.url === 'string' ? req.query.url : '';
+  const viewport = parseViewport(req.query.viewport);
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
@@ -47,7 +73,7 @@ app.get('/api/audit/stream', async (req, res) => {
   };
 
   try {
-    const result = await runLiveFixAudit(url, (step, message, percent) => {
+    const result = await runLiveFixAudit(url, viewport, (step, message, percent) => {
       send('progress', { step, message, percent });
     });
     send('result', result);

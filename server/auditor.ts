@@ -9,6 +9,8 @@ import type {
   CategoryScores,
   DomSnapshot,
   GeneratedPatch,
+  NexusAnalyticsSummary,
+  ViewportMode,
 } from './types.js';
 
 export const DATA_DIR = '/home/ubuntu/livefix-data';
@@ -139,11 +141,12 @@ function computeScores(issues: AuditIssue[]): { categoryScores: CategoryScores; 
 async function inspectDom(
   page: Page,
   inputUrl: string,
+  viewport: ViewportMode,
   consoleErrors: string[],
   networkErrors: Array<{ url: string; status: number }>,
   checkExternalLinks: boolean
 ): Promise<DomSnapshot> {
-  const raw = await page.evaluate(() => {
+  const raw = await page.evaluate((vp) => {
     function parseRgb(str: string): [number, number, number, number] | null {
       const m = str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
       if (!m) return null;
@@ -289,6 +292,31 @@ async function inspectDom(
       }
     }
 
+    const horizontalOverflowPx =
+      vp === 'mobile' ? Math.max(0, Math.round(document.documentElement.scrollWidth - window.innerWidth)) : 0;
+
+    const smallTapTargets: Array<{ selector: string; width: number; height: number; text: string }> = [];
+    if (vp === 'mobile') {
+      const seenTap = new Set<string>();
+      for (const el of Array.from(document.querySelectorAll('a, button'))) {
+        if (smallTapTargets.length >= 4) break;
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 4 || rect.height < 4 || rect.top > 1200) continue;
+        if (rect.width < 40 && rect.height < 36) {
+          const sel = selectorFor(el);
+          if (!seenTap.has(sel)) {
+            seenTap.add(sel);
+            smallTapTargets.push({
+              selector: sel,
+              width: Math.round(rect.width),
+              height: Math.round(rect.height),
+              text: (el.textContent || '').trim().slice(0, 32),
+            });
+          }
+        }
+      }
+    }
+
     return {
       finalUrl: window.location.href,
       title,
@@ -309,8 +337,10 @@ async function inspectDom(
       sampleLinks,
       unlabeledControls,
       lowContrast,
+      horizontalOverflowPx,
+      smallTapTargets,
     };
-  });
+  }, viewport);
 
   const brokenHttpLinks = checkExternalLinks ? await checkSampledLinks(raw.sampleLinks) : [];
   const issues: AuditIssue[] = [];
@@ -456,6 +486,31 @@ async function inspectDom(
     });
   }
 
+  if (viewport === 'mobile' && raw.horizontalOverflowPx > 4) {
+    issues.push({
+      id: 'mobile-overflow',
+      category: 'accessibility',
+      severity: 'critical',
+      code: 'HORIZONTAL_OVERFLOW',
+      title: `Mobile horizontal overflow (+${raw.horizontalOverflowPx}px)`,
+      detail: `Page content extends ${raw.horizontalOverflowPx}px beyond the 390px mobile viewport.`,
+      selector: 'body',
+    });
+  }
+
+  for (let i = 0; i < raw.smallTapTargets.length; i++) {
+    const t = raw.smallTapTargets[i];
+    issues.push({
+      id: `mobile-tap-${i}`,
+      category: 'accessibility',
+      severity: 'warning',
+      code: 'SMALL_TAP_TARGET',
+      title: `Small mobile touch target (${t.width}×${t.height}px)`,
+      detail: `"${t.text || t.selector}" is below recommended mobile tap size.`,
+      selector: t.selector,
+    });
+  }
+
   if (!raw.title || raw.title.length < 10) {
     issues.push({
       id: 'seo-title',
@@ -549,10 +604,25 @@ async function inspectDom(
   };
 }
 
-function buildPatchFiles(patch: GeneratedPatch, finalUrl: string): AuditResult['patchFiles'] {
+function buildPatchFiles(
+  patch: GeneratedPatch,
+  finalUrl: string,
+  viewport: ViewportMode
+): AuditResult['patchFiles'] {
+  const mobileCss =
+    viewport === 'mobile'
+      ? [
+          '/* Mobile viewport overflow & touch-target stabilization */',
+          'html, body { overflow-x: hidden !important; max-width: 100vw !important; }',
+          'img, table, pre, iframe { max-width: 100% !important; height: auto !important; }',
+          'a, button { min-height: 36px; display: inline-flex; align-items: center; }',
+        ].join('\n')
+      : '';
+
   const safeCss = [
     '/* LiveFix Verified Patch — Generated via Fireworks Nexus (Open-Weight Only) */',
     ':focus-visible { outline: 2px solid #0a0a0a !important; outline-offset: 2px !important; }',
+    mobileCss,
     patch.css || '',
   ]
     .filter(Boolean)
@@ -584,18 +654,64 @@ function buildPatchFiles(patch: GeneratedPatch, finalUrl: string): AuditResult['
     patch.metaFixes.lang || 'en'
   )};\n  const fixes = ${JSON.stringify(patch.domFixes, null, 2)};\n  for (const fix of fixes) {\n    document.querySelectorAll(fix.selector).forEach((el) => {\n      if (fix.action === 'addAlt') el.setAttribute('alt', fix.value);\n      else if (fix.action === 'addRole') el.setAttribute('role', fix.value);\n      else if (fix.attr) el.setAttribute(fix.attr, fix.value);\n    });\n  }\n})();`;
 
-  return { css: safeCss, htmlSnippet, scriptSnippet };
+  return { css: safeCss, htmlSnippet, scriptSnippet, prMarkdown: '' };
+}
+
+function buildPrMarkdown(result: Omit<AuditResult, 'patchFiles'>, patchFiles: AuditResult['patchFiles']): string {
+  const fixedList = result.issues
+    .filter((i) => i.status === 'verified_fixed')
+    .map((i) => `- [x] **${i.title}** (\`${i.selector || i.code}\`)`)
+    .join('\n');
+  const remainingList = result.issues
+    .filter((i) => i.status !== 'verified_fixed')
+    .map((i) => `- [ ] **${i.title}** — ${i.detail}`)
+    .join('\n');
+
+  return [
+    `## LiveFix Verified Patch — ${result.finalUrl}`,
+    '',
+    `Audited on **${result.viewport === 'mobile' ? 'Mobile (390×844)' : 'Desktop (1280×800)'}** in real headless Chromium and patched via **Fireworks Nexus Auto (Open-Weight Only)**.`,
+    '',
+    `| Metric | Before | After | Delta |`,
+    `| --- | ---: | ---: | ---: |`,
+    `| Overall Score | ${result.before.overallScore}/100 | **${result.after.overallScore}/100** | **+${result.scoreDelta} pts** |`,
+    `| Accessibility | ${result.before.categoryScores.accessibility} | ${result.after.categoryScores.accessibility} | +${result.after.categoryScores.accessibility - result.before.categoryScores.accessibility} |`,
+    `| SEO & Meta | ${result.before.categoryScores.seo} | ${result.after.categoryScores.seo} | +${result.after.categoryScores.seo - result.before.categoryScores.seo} |`,
+    `| Links & Images | ${result.before.categoryScores.links} | ${result.after.categoryScores.links} | +${result.after.categoryScores.links - result.before.categoryScores.links} |`,
+    `| Console & JS | ${result.before.categoryScores.console} | ${result.after.categoryScores.console} | +${result.after.categoryScores.console - result.before.categoryScores.console} |`,
+    '',
+    `### Verified Fixes (${result.verifiedFixedCount}/${result.issues.length})`,
+    fixedList || '- No DOM changes needed.',
+    ...(remainingList ? ['', '### Requires Upstream Server/Asset Fix', remainingList] : []),
+    '',
+    '### CSS Patch',
+    '```css',
+    patchFiles.css,
+    '```',
+    '',
+    '### `<head>` Metadata Patch',
+    '```html',
+    patchFiles.htmlSnippet,
+    '```',
+    '',
+    `> Powered by Fireworks Nexus Auto (${result.nexusTotals.modelsUsed.join(', ')}) · ${result.nexusTotals.avgTokensPerSec} tok/s avg · $${result.nexusTotals.totalCostUsd.toFixed(5)} (${result.nexusTotals.savingsPct}% savings vs. closed models).`,
+  ].join('\n');
 }
 
 export async function runLiveFixAudit(
   rawUrl: string,
+  viewport: ViewportMode = 'desktop',
   onProgress?: (step: string, message: string, percent: number) => void
 ): Promise<AuditResult> {
   const startedAt = Date.now();
   const url = normalizeAndValidateUrl(rawUrl);
   const id = crypto.randomBytes(6).toString('hex');
 
-  onProgress?.('launch', `Opening ${url} in real Chromium browser...`, 12);
+  onProgress?.(
+    'launch',
+    `Opening ${url} (${viewport === 'mobile' ? 'Mobile 390×844' : 'Desktop 1280×800'})...`,
+    12
+  );
 
   const browser = await chromium.launch({
     executablePath: findChromeExecutable(),
@@ -607,11 +723,21 @@ export async function runLiveFixAudit(
   const networkErrors: Array<{ url: string; status: number }> = [];
 
   try {
-    const context = await browser.newContext({
-      viewport: { width: 1280, height: 800 },
-      userAgent:
-        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36 LiveFix/1.0',
-    });
+    const context = await browser.newContext(
+      viewport === 'mobile'
+        ? {
+            viewport: { width: 390, height: 844 },
+            isMobile: true,
+            hasTouch: true,
+            userAgent:
+              'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1 LiveFix/1.0',
+          }
+        : {
+            viewport: { width: 1280, height: 800 },
+            userAgent:
+              'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36 LiveFix/1.0',
+          }
+    );
     const page = await context.newPage();
 
     page.on('console', (msg) => {
@@ -635,12 +761,12 @@ export async function runLiveFixAudit(
     const beforeFile = `${id}-before.png`;
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, beforeFile), fullPage: false });
 
-    const beforeSnapshot = await inspectDom(page, url, consoleErrors, networkErrors, true);
+    const beforeSnapshot = await inspectDom(page, url, viewport, consoleErrors, networkErrors, true);
 
     onProgress?.('nexus', 'Routing parallel open-weight fixes through Fireworks Nexus Auto...', 58);
 
     const { patch, traces } = await generateLivePatchesWithNexus(beforeSnapshot);
-    const patchFiles = buildPatchFiles(patch, beforeSnapshot.finalUrl);
+    const patchFiles = buildPatchFiles(patch, beforeSnapshot.finalUrl, viewport);
 
     onProgress?.('inject', 'Injecting verified CSS, DOM & SEO patches into live page...', 78);
 
@@ -771,7 +897,7 @@ export async function runLiveFixAudit(
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, afterFile), fullPage: false });
 
     // Re-audit live patched DOM (preserve runtime console errors honestly — those require server/code deploy)
-    const afterSnapshot = await inspectDom(page, url, consoleErrors, networkErrors, false);
+    const afterSnapshot = await inspectDom(page, url, viewport, consoleErrors, networkErrors, false);
 
     const remainingCodes = new Set(afterSnapshot.issues.map((i) => `${i.code}::${i.selector || i.title}`));
     const reconciledIssues: AuditIssue[] = beforeSnapshot.issues.map((issue) => {
@@ -806,9 +932,10 @@ export async function runLiveFixAudit(
         ? Math.max(0, Math.min(99, Math.round(((closedBaselineUsd - totalCostUsd) / closedBaselineUsd) * 100)))
         : 0;
 
-    const result: AuditResult = {
+    const partialResult: Omit<AuditResult, 'patchFiles'> = {
       id,
       createdAt: new Date().toISOString(),
+      viewport,
       url,
       finalUrl: beforeSnapshot.finalUrl,
       pageTitle: beforeSnapshot.title || new URL(beforeSnapshot.finalUrl).hostname,
@@ -832,7 +959,6 @@ export async function runLiveFixAudit(
       remainingCount,
       issues: reconciledIssues,
       patch,
-      patchFiles,
       nexusTraces: traces,
       nexusTotals: {
         calls: traces.length,
@@ -846,6 +972,9 @@ export async function runLiveFixAudit(
       },
     };
 
+    patchFiles.prMarkdown = buildPrMarkdown(partialResult, patchFiles);
+    const result: AuditResult = { ...partialResult, patchFiles };
+
     saveToHistory(result);
     onProgress?.('done', 'Verified audit complete.', 100);
     return result;
@@ -858,10 +987,62 @@ export function loadHistory(): AuditResult[] {
   try {
     if (!fs.existsSync(HISTORY_FILE)) return [];
     const parsed = JSON.parse(fs.readFileSync(HISTORY_FILE, 'utf8'));
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((item) => ({
+      ...item,
+      viewport: item.viewport || 'desktop',
+      patchFiles: {
+        ...item.patchFiles,
+        prMarkdown: item.patchFiles?.prMarkdown || '',
+      },
+    }));
   } catch {
     return [];
   }
+}
+
+export function getAuditById(id: string): AuditResult | null {
+  return loadHistory().find((item) => item.id === id) || null;
+}
+
+export function computeNexusAnalytics(): NexusAnalyticsSummary {
+  const items = loadHistory();
+  const allTraces = items.flatMap((i) => i.nexusTraces || []);
+  const totalAudits = items.length;
+  const totalIssuesFixed = items.reduce((a, i) => a + (i.verifiedFixedCount || 0), 0);
+  const avgScoreDelta =
+    totalAudits > 0
+      ? Math.round((items.reduce((a, i) => a + (i.scoreDelta || 0), 0) / totalAudits) * 10) / 10
+      : 0;
+  const totalNexusCalls = allTraces.length;
+  const totalTokens = allTraces.reduce((a, t) => a + (t.totalTokens || 0), 0);
+  const avgTokensPerSec =
+    totalNexusCalls > 0
+      ? Math.round((allTraces.reduce((a, t) => a + (t.tokensPerSec || 0), 0) / totalNexusCalls) * 10) / 10
+      : 0;
+  const peakTokensPerSec =
+    totalNexusCalls > 0 ? Math.max(...allTraces.map((t) => t.tokensPerSec || 0)) : 0;
+  const totalCostUsd = allTraces.reduce((a, t) => a + (t.costUsd || 0), 0);
+  const closedBaselineUsd = allTraces.reduce((a, t) => a + (t.closedBaselineUsd || 0), 0);
+  const savingsPct =
+    closedBaselineUsd > 0
+      ? Math.max(0, Math.min(99, Math.round(((closedBaselineUsd - totalCostUsd) / closedBaselineUsd) * 100)))
+      : 0;
+  const modelsUsed = Array.from(new Set(allTraces.map((t) => t.routedModel)));
+
+  return {
+    totalAudits,
+    totalIssuesFixed,
+    avgScoreDelta,
+    totalNexusCalls,
+    totalTokens,
+    avgTokensPerSec,
+    peakTokensPerSec,
+    totalCostUsd,
+    closedBaselineUsd,
+    savingsPct,
+    modelsUsed,
+  };
 }
 
 function saveToHistory(entry: AuditResult): void {

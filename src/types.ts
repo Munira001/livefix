@@ -1,5 +1,6 @@
 export type IssueCategory = 'accessibility' | 'links' | 'console' | 'seo';
 export type IssueSeverity = 'critical' | 'warning' | 'info';
+export type ViewportMode = 'desktop' | 'mobile';
 
 export interface AuditIssue {
   id: string;
@@ -40,6 +41,7 @@ export interface NexusTrace {
 export interface AuditResult {
   id: string;
   createdAt: string;
+  viewport: ViewportMode;
   url: string;
   finalUrl: string;
   pageTitle: string;
@@ -71,6 +73,7 @@ export interface AuditResult {
     css: string;
     htmlSnippet: string;
     scriptSnippet: string;
+    prMarkdown: string;
   };
   nexusTraces: NexusTrace[];
   nexusTotals: {
@@ -83,4 +86,18 @@ export interface AuditResult {
     savingsPct: number;
     modelsUsed: string[];
   };
+}
+
+export interface NexusAnalyticsSummary {
+  totalAudits: number;
+  totalIssuesFixed: number;
+  avgScoreDelta: number;
+  totalNexusCalls: number;
+  totalTokens: number;
+  avgTokensPerSec: number;
+  peakTokensPerSec: number;
+  totalCostUsd: number;
+  closedBaselineUsd: number;
+  savingsPct: number;
+  modelsUsed: string[];
 }

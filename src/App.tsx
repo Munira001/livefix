@@ -2,23 +2,29 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Check,
-  CheckCircle2,
-  Clock,
-  Code2,
   Copy,
-  Cpu,
   Download,
   ExternalLink,
-  Globe,
-  History,
-  Layers,
+  Link2,
   Loader2,
-  ShieldAlert,
-  Sparkles,
-  Zap,
+  Monitor,
+  Smartphone,
 } from 'lucide-react';
+import {
+  ChromiumLogo,
+  CursorArrow,
+  FireworksLogo,
+  GitHubLogo,
+  LiveFixMark,
+} from './components/BrandLogos';
 import { CompareSlider } from './components/CompareSlider';
-import type { AuditIssue, AuditResult, IssueCategory } from './types';
+import type {
+  AuditIssue,
+  AuditResult,
+  IssueCategory,
+  NexusAnalyticsSummary,
+  ViewportMode,
+} from './types';
 
 const SAMPLE_SITES = [
   { label: 'example.com', url: 'https://example.com' },
@@ -27,11 +33,11 @@ const SAMPLE_SITES = [
 ];
 
 const PIPELINE_STEPS = [
-  { id: 'launch', code: '01', label: 'Launch Chromium' },
-  { id: 'scan', code: '02', label: 'Scan DOM & Contrast' },
-  { id: 'nexus', code: '03', label: 'Nexus Auto Patch' },
-  { id: 'inject', code: '04', label: 'Inject Live' },
-  { id: 'verify', code: '05', label: 'Re-Audit & Prove' },
+  { id: 'launch', num: '01', label: 'Open Browser' },
+  { id: 'scan', num: '02', label: 'Audit DOM' },
+  { id: 'nexus', num: '03', label: 'Nexus Auto' },
+  { id: 'inject', num: '04', label: 'Inject Live' },
+  { id: 'verify', num: '05', label: 'Verify Proof' },
 ];
 
 const SCRAMBLE_CHARS = '+>i!X#/*01';
@@ -81,6 +87,7 @@ const CATEGORY_LABELS: Record<IssueCategory, string> = {
 
 export default function App() {
   const [urlInput, setUrlInput] = useState('');
+  const [viewport, setViewport] = useState<ViewportMode>('desktop');
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState<{ step: string; message: string; percent: number } | null>(
     null
@@ -88,42 +95,83 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AuditResult | null>(null);
   const [history, setHistory] = useState<AuditResult[]>([]);
+  const [analytics, setAnalytics] = useState<NexusAnalyticsSummary | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<'all' | IssueCategory>('all');
-  const [patchTab, setPatchTab] = useState<'css' | 'html' | 'script'>('css');
-  const [copied, setCopied] = useState(false);
+  const [patchTab, setPatchTab] = useState<'css' | 'html' | 'script' | 'pr'>('css');
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const decodedWord = useScrambleWord('fix');
 
-  useEffect(() => {
-    fetch('/api/history')
-      .then((r) => (r.ok ? r.json() : { items: [] }))
-      .then((d: { items?: AuditResult[] }) => {
-        if (Array.isArray(d.items) && d.items.length > 0) {
-          setHistory(d.items);
+  const refreshAnalyticsAndHistory = async (autoSelectLatest = false) => {
+    try {
+      const [histRes, analyticsRes] = await Promise.all([
+        fetch('/api/history'),
+        fetch('/api/analytics'),
+      ]);
+      if (analyticsRes.ok) {
+        setAnalytics((await analyticsRes.json()) as NexusAnalyticsSummary);
+      }
+      if (histRes.ok) {
+        const data = (await histRes.json()) as { items?: AuditResult[] };
+        const items = Array.isArray(data.items) ? data.items : [];
+        setHistory(items);
+        if (autoSelectLatest && items.length > 0) {
+          setResult((prev) => prev || items[0]);
         }
-      })
-      .catch(() => {});
+      }
+    } catch {
+      // ignore network error on initial load
+    }
+  };
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const sharedId = params.get('audit');
+    if (sharedId) {
+      fetch(`/api/audit/${encodeURIComponent(sharedId)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((item: AuditResult | null) => {
+          if (item) {
+            setResult(item);
+            setViewport(item.viewport || 'desktop');
+          }
+          return refreshAnalyticsAndHistory(!item);
+        })
+        .catch(() => refreshAnalyticsAndHistory(true));
+    } else {
+      refreshAnalyticsAndHistory(true);
+    }
   }, []);
 
-  const startAudit = (targetUrl?: string) => {
+  const selectAudit = (item: AuditResult) => {
+    setResult(item);
+    setCategoryFilter('all');
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.set('audit', item.id);
+    window.history.replaceState({}, '', nextUrl.toString());
+  };
+
+  const startAudit = (targetUrl?: string, vpOverride?: ViewportMode) => {
     const raw = (targetUrl ?? urlInput).trim();
+    const activeVp = vpOverride ?? viewport;
     if (!raw || loading) return;
     if (targetUrl) setUrlInput(targetUrl);
 
     setError(null);
     setLoading(true);
-    setProgress({ step: 'launch', message: `Connecting to ${raw}...`, percent: 8 });
+    setProgress({
+      step: 'launch',
+      message: `Launching Chromium (${activeVp === 'mobile' ? '390×844' : '1280×800'}) for ${raw}...`,
+      percent: 8,
+    });
 
-    const es = new EventSource(`/api/audit/stream?url=${encodeURIComponent(raw)}`);
+    const es = new EventSource(
+      `/api/audit/stream?url=${encodeURIComponent(raw)}&viewport=${encodeURIComponent(activeVp)}`
+    );
 
     es.addEventListener('progress', (ev) => {
       try {
-        const data = JSON.parse((ev as MessageEvent).data) as {
-          step: string;
-          message: string;
-          percent: number;
-        };
-        setProgress(data);
+        setProgress(JSON.parse((ev as MessageEvent).data));
       } catch {
         // ignore
       }
@@ -132,9 +180,8 @@ export default function App() {
     es.addEventListener('result', (ev) => {
       try {
         const audit = JSON.parse((ev as MessageEvent).data) as AuditResult;
-        setResult(audit);
-        setHistory((prev) => [audit, ...prev.filter((p) => p.id !== audit.id)].slice(0, 15));
-        setCategoryFilter('all');
+        selectAudit(audit);
+        refreshAnalyticsAndHistory(false);
       } finally {
         setLoading(false);
         setProgress(null);
@@ -160,6 +207,12 @@ export default function App() {
     });
   };
 
+  const copyWithFeedback = async (key: string, text: string) => {
+    await navigator.clipboard.writeText(text);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(null), 1800);
+  };
+
   const filteredIssues: AuditIssue[] = result
     ? categoryFilter === 'all'
       ? result.issues
@@ -171,130 +224,156 @@ export default function App() {
       ? result.patchFiles.css
       : patchTab === 'html'
         ? result.patchFiles.htmlSnippet
-        : result.patchFiles.scriptSnippet
+        : patchTab === 'script'
+          ? result.patchFiles.scriptSnippet
+          : result.patchFiles.prMarkdown || ''
     : '';
-
-  const copyActivePatch = async () => {
-    if (!activePatchCode) return;
-    await navigator.clipboard.writeText(activePatchCode);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  };
 
   return (
     <div className="min-h-screen bg-white text-[#0a0a0a]">
-      {/* Minimal Inspect-style top bar */}
-      <header className="sticky top-0 z-30 border-b border-[#e4e4e7] bg-white/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <button
-            type="button"
-            onClick={() => setResult(null)}
-            className="flex items-center gap-2.5 text-left"
-          >
-            <span className="flex h-6 w-6 items-center justify-center border border-[#0a0a0a] bg-[#d4f22e] font-mono-tech text-xs font-semibold text-[#0a0a0a]">
-              LF
-            </span>
-            <span className="text-sm font-semibold tracking-tight text-[#0a0a0a]">LiveFix</span>
-            <span className="hidden border-l border-[#e4e4e7] pl-2.5 font-mono-tech text-[11px] uppercase tracking-wider text-[#71717a] sm:inline">
-              Autonomous Website Doctor
-            </span>
-          </button>
+      {/* Whisper-quiet Inspect-style navigation bar */}
+      <header className="sticky top-0 z-30 border-b border-[#e5e5e5] bg-white/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-5 sm:px-8">
+          <a href="/" className="flex items-center gap-2 text-sm font-medium tracking-tight text-[#0a0a0a]">
+            <LiveFixMark className="h-4 w-4 text-[#0a0a0a]" />
+            <span>LiveFix</span>
+          </a>
 
-          <div className="flex items-center gap-3">
-            <span className="font-mono-tech hidden items-center gap-1.5 border border-[#e4e4e7] bg-[#fafafa] px-2.5 py-1 text-[11px] uppercase tracking-wider text-[#0a0a0a] md:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#16a34a]" />
-              Fireworks Nexus · Open Weights Only
-            </span>
-            {history.length > 0 && (
-              <a
-                href="#recent-audits"
-                className="font-mono-tech inline-flex items-center gap-1.5 border border-[#e4e4e7] px-2.5 py-1 text-[11px] uppercase tracking-wider text-[#52525b] transition hover:border-[#0a0a0a] hover:text-[#0a0a0a]"
-              >
-                <History className="h-3 w-3" />
-                {history.length} Audit{history.length === 1 ? '' : 's'}
+          <nav className="flex items-center gap-6 text-xs text-[#666666]">
+            {analytics && analytics.totalAudits > 0 && (
+              <a href="#nexus-analytics" className="hidden transition hover:text-[#0a0a0a] sm:inline">
+                Analytics
               </a>
             )}
-          </div>
+            {history.length > 0 && (
+              <a href="#recent-audits" className="hidden transition hover:text-[#0a0a0a] sm:inline">
+                Audits ({history.length})
+              </a>
+            )}
+            <a
+              href="https://nexus.fireworks.ai"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 text-[#0a0a0a] transition hover:opacity-70"
+            >
+              <FireworksLogo className="h-3.5 w-3.5 text-[#0a0a0a]" />
+              <span className="font-mono-tech text-[11px] uppercase tracking-[0.12em]">
+                Fireworks Nexus
+              </span>
+            </a>
+          </nav>
         </div>
       </header>
 
-      {/* Hero Section — Inspect-inspired gallery white + architectural crop brackets */}
-      <section className="relative overflow-hidden border-b border-[#e4e4e7]">
-        <div className="mx-auto max-w-5xl px-4 pb-14 pt-14 sm:px-6 sm:pb-20 sm:pt-20">
-          {/* Floating collaborative cursor badges (desktop, Inspect signature) */}
+      {/* Pure Inspect Editorial Hero */}
+      <section className="relative border-b border-[#e5e5e5]">
+        <div className="mx-auto max-w-5xl px-5 pb-20 pt-20 sm:px-8 sm:pb-24 sm:pt-24">
+          {/* Authentic Inspect-style floating collaborator cursors */}
           <div className="pointer-events-none hidden lg:block">
-            <div className="absolute left-12 top-12 flex flex-col items-start gap-1">
-              <span className="font-mono-tech bg-[#0a0a0a] px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.14em] text-white">
-                NEXUS AUTO
-              </span>
-              <span className="font-mono-tech border border-[#e4e4e7] bg-white px-2 py-0.5 text-[10px] text-[#52525b]">
-                deepseek-v4p1-flash · ultrafast
-              </span>
+            <div className="absolute left-14 top-16 flex items-start gap-1">
+              <CursorArrow className="mt-0.5 h-3.5 w-3.5" />
+              <div className="flex flex-col items-start">
+                <span className="font-mono-tech bg-[#0a0a0a] px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] text-white">
+                  NEXUS
+                </span>
+                <span className="font-mono-tech mt-1 text-[10px] text-[#8f8f8f]">
+                  model=&quot;auto&quot; · open-weight
+                </span>
+              </div>
             </div>
 
-            <div className="absolute right-12 top-24 flex flex-col items-end gap-1">
-              <span className="font-mono-tech bg-[#0a0a0a] px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.14em] text-[#d4f22e]">
-                VERIFIED LIVE
-              </span>
-              <span className="font-mono-tech border border-[#e4e4e7] bg-white px-2 py-0.5 text-[10px] text-[#52525b]">
-                real browser · real re-audit
-              </span>
+            <div className="absolute right-14 top-28 flex items-start gap-1">
+              <CursorArrow className="mt-0.5 h-3.5 w-3.5" />
+              <div className="flex flex-col items-start">
+                <span className="font-mono-tech bg-[#0a0a0a] px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] text-[#d4f22e]">
+                  CHROMIUM
+                </span>
+                <span className="font-mono-tech mt-1 text-[10px] text-[#8f8f8f]">
+                  real browser · verified diff
+                </span>
+              </div>
             </div>
           </div>
 
           <div className="mx-auto max-w-3xl text-center">
-            <p className="font-mono-tech mb-5 text-[11px] font-medium uppercase tracking-[0.22em] text-[#52525b]">
+            <p className="font-mono-tech mb-7 text-[11px] uppercase tracking-[0.22em] text-[#666666]">
               INTRODUCING LIVEFIX
             </p>
 
-            <h1 className="text-[42px] font-medium leading-[1.08] tracking-[-0.04em] text-[#0a0a0a] sm:text-[68px] md:text-[78px]">
+            <h1 className="text-[46px] font-normal leading-[1.06] tracking-[-0.045em] text-[#0a0a0a] sm:text-[72px] md:text-[84px]">
               <span className="block">
-                <span className="crop-word">A</span>
-                <span className="crop-word">smarter</span>
+                <span className="inspect-box">A</span>
+                <span className="inspect-box">smarter</span>
               </span>
               <span className="block">
-                <span className="crop-word">way</span>
-                <span className="crop-word">to</span>
-                <span className="crop-word crop-word-accent font-mono-tech font-medium">
-                  {decodedWord}
-                </span>
+                <span className="inspect-box">way</span>
+                <span className="inspect-box">to</span>
+                <span className="inspect-box inspect-box-active font-mono-tech">{decodedWord}</span>
               </span>
             </h1>
 
-            <p className="mx-auto mt-6 max-w-xl text-sm leading-relaxed text-[#52525b] sm:text-base">
-              Paste any live website URL. LiveFix audits it in a real browser, routes parallel
-              open-weight fixes through <strong className="font-semibold text-[#0a0a0a]">Fireworks Nexus</strong>,
-              injects the patches live, and proves the score jumped.
+            <p className="mx-auto mt-8 max-w-lg text-[15px] leading-relaxed text-[#666666]">
+              Audit any live website in real Chromium, synthesize open-weight fixes via Fireworks
+              Nexus, inject them live, and prove the score went up.
             </p>
 
-            {/* Inspect-style razor-sharp fused URL input + electric lime CTA */}
+            {/* Razor-clean command bar with integrated Desktop/Mobile selector + Inspect lime CTA */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 startAudit();
               }}
-              className="mx-auto mt-8 flex max-w-xl flex-col gap-2 border border-[#d4d4d8] bg-white p-1.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition focus-within:border-[#0a0a0a] sm:flex-row sm:items-center sm:gap-1.5"
+              className="mx-auto mt-9 flex max-w-2xl flex-col border border-[#cfcfcf] bg-white transition focus-within:border-[#0a0a0a] sm:flex-row sm:items-stretch"
             >
-              <div className="flex flex-1 items-center gap-2.5 px-3 py-2">
-                <Globe className="h-4 w-4 shrink-0 text-[#71717a]" />
-                <input
-                  type="text"
-                  value={urlInput}
-                  onChange={(e) => setUrlInput(e.target.value)}
-                  placeholder="Paste any live URL (e.g. https://example.com)"
+              <div className="flex border-b border-[#e5e5e5] sm:border-b-0 sm:border-r">
+                <button
+                  type="button"
+                  onClick={() => setViewport('desktop')}
                   disabled={loading}
-                  className="w-full bg-transparent text-sm text-[#0a0a0a] placeholder-[#a1a1aa] focus:outline-none"
-                />
+                  title="Desktop viewport (1280×800)"
+                  className={`font-mono-tech inline-flex flex-1 items-center justify-center gap-1.5 px-3.5 py-2.5 text-[11px] uppercase tracking-[0.1em] transition sm:flex-none ${
+                    viewport === 'desktop'
+                      ? 'bg-[#0a0a0a] text-white'
+                      : 'text-[#666666] hover:text-[#0a0a0a]'
+                  }`}
+                >
+                  <Monitor className="h-3.5 w-3.5" />
+                  Desktop
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewport('mobile')}
+                  disabled={loading}
+                  title="Mobile viewport (390×844)"
+                  className={`font-mono-tech inline-flex flex-1 items-center justify-center gap-1.5 px-3.5 py-2.5 text-[11px] uppercase tracking-[0.1em] transition sm:flex-none ${
+                    viewport === 'mobile'
+                      ? 'bg-[#0a0a0a] text-white'
+                      : 'text-[#666666] hover:text-[#0a0a0a]'
+                  }`}
+                >
+                  <Smartphone className="h-3.5 w-3.5" />
+                  Mobile
+                </button>
               </div>
+
+              <input
+                type="text"
+                value={urlInput}
+                onChange={(e) => setUrlInput(e.target.value)}
+                placeholder="https://example.com"
+                disabled={loading}
+                className="flex-1 bg-transparent px-4 py-3 text-sm text-[#0a0a0a] placeholder-[#a1a1aa] focus:outline-none"
+              />
+
               <button
                 type="submit"
                 disabled={loading || !urlInput.trim()}
-                className="inline-flex h-10 shrink-0 items-center justify-center gap-2 bg-[#d4f22e] px-5 text-sm font-semibold text-[#0a0a0a] transition hover:bg-[#c5e619] disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex shrink-0 items-center justify-center gap-2 bg-[#d4f22e] px-6 py-3 text-sm font-medium text-[#0a0a0a] transition hover:bg-[#c6e61a] disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {loading ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Scanning...
+                    Auditing
                   </>
                 ) : (
                   <>
@@ -305,18 +384,16 @@ export default function App() {
               </button>
             </form>
 
-            {/* One-click real live test URLs */}
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-              <span className="font-mono-tech text-[11px] uppercase tracking-wider text-[#71717a]">
-                Try live:
-              </span>
+            {/* Minimal plain text sample links */}
+            <div className="font-mono-tech mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] text-[#8f8f8f]">
+              <span>TRY LIVE:</span>
               {SAMPLE_SITES.map((site) => (
                 <button
                   key={site.url}
                   type="button"
                   disabled={loading}
                   onClick={() => startAudit(site.url)}
-                  className="font-mono-tech border border-[#e4e4e7] bg-[#fafafa] px-2.5 py-1 text-[11px] text-[#0a0a0a] transition hover:border-[#0a0a0a] hover:bg-white disabled:opacity-50"
+                  className="text-[#0a0a0a] underline decoration-[#cfcfcf] underline-offset-4 transition hover:decoration-[#0a0a0a] disabled:opacity-40"
                 >
                   {site.label}
                 </button>
@@ -324,53 +401,39 @@ export default function App() {
             </div>
 
             {error && (
-              <div className="mx-auto mt-5 max-w-xl border border-red-200 bg-red-50 px-4 py-3 text-left text-xs text-red-700">
-                <strong className="font-mono-tech uppercase tracking-wider">Error: </strong>
+              <div className="mx-auto mt-6 max-w-2xl border border-red-200 bg-red-50/60 px-4 py-3 text-left text-xs text-red-700">
                 {error}
               </div>
             )}
           </div>
 
-          {/* Live Pipeline Progress Card */}
+          {/* Minimal live progress strip */}
           {loading && progress && (
-            <div className="mx-auto mt-10 max-w-3xl border border-[#0a0a0a] bg-white p-5">
-              <div className="flex items-center justify-between gap-4">
-                <div className="flex items-center gap-2.5">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#0a0a0a]" />
-                  <span className="font-mono-tech text-xs font-medium text-[#0a0a0a]">
-                    {progress.message}
-                  </span>
-                </div>
-                <span className="font-mono-tech text-xs font-semibold text-[#0a0a0a]">
-                  {progress.percent}%
-                </span>
+            <div className="mx-auto mt-10 max-w-2xl border border-[#0a0a0a] bg-white p-5">
+              <div className="flex items-center justify-between gap-4 text-xs">
+                <span className="font-mono-tech text-[#0a0a0a]">{progress.message}</span>
+                <span className="font-mono-tech text-[#666666]">{progress.percent}%</span>
               </div>
-
-              <div className="mt-3 h-1.5 w-full bg-[#f4f4f5]">
+              <div className="mt-3 h-px w-full bg-[#e5e5e5]">
                 <div
-                  className="h-full bg-[#0a0a0a] transition-all duration-500"
+                  className="h-[2px] bg-[#0a0a0a] transition-all duration-500"
                   style={{ width: `${progress.percent}%` }}
                 />
               </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
+              <div className="mt-4 grid grid-cols-5 gap-2">
                 {PIPELINE_STEPS.map((st, idx) => {
                   const activeIdx = PIPELINE_STEPS.findIndex((s) => s.id === progress.step);
-                  const done = activeIdx > idx;
                   const active = activeIdx === idx;
+                  const done = activeIdx > idx;
                   return (
                     <div
                       key={st.id}
-                      className={`border px-2.5 py-2 transition ${
-                        active
-                          ? 'border-[#0a0a0a] bg-[#d4f22e]'
-                          : done
-                            ? 'border-[#e4e4e7] bg-[#fafafa] text-[#0a0a0a]'
-                            : 'border-[#f4f4f5] bg-white text-[#a1a1aa]'
+                      className={`font-mono-tech text-[10px] ${
+                        active ? 'text-[#0a0a0a] font-medium' : done ? 'text-[#666666]' : 'text-[#bdbdbd]'
                       }`}
                     >
-                      <div className="font-mono-tech text-[10px] font-semibold">{st.code}</div>
-                      <div className="mt-0.5 text-[11px] font-medium leading-tight">{st.label}</div>
+                      <span className={active ? 'bg-[#d4f22e] px-1' : ''}>{st.num}</span>{' '}
+                      <span className="hidden sm:inline">{st.label}</span>
                     </div>
                   );
                 })}
@@ -380,25 +443,30 @@ export default function App() {
         </div>
       </section>
 
-      {/* Verified Results Studio */}
+      {/* Main Live Inspection Studio (100% real data from verified audits) */}
       {result && (
-        <main className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-6">
-          {/* Executive Summary + Score Jump Band */}
-          <section className="border border-[#e4e4e7] bg-white">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#e4e4e7] bg-[#fafafa] px-5 py-3.5">
+        <main className="mx-auto max-w-6xl space-y-12 px-5 py-12 sm:px-8">
+          {/* Top Audit Bar + Action Exports */}
+          <section>
+            <div className="flex flex-wrap items-end justify-between gap-4 pb-5">
               <div>
-                <div className="font-mono-tech text-[11px] uppercase tracking-[0.14em] text-[#71717a]">
-                  VERIFIED AUDIT REPORT · {(result.durationMs / 1000).toFixed(1)}S
+                <div className="font-mono-tech flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-[#8f8f8f]">
+                  <ChromiumLogo className="h-3.5 w-3.5 text-[#0a0a0a]" />
+                  <span>
+                    VERIFIED {result.viewport.toUpperCase()} AUDIT · {(result.durationMs / 1000).toFixed(1)}S
+                  </span>
                 </div>
-                <div className="mt-0.5 flex items-center gap-2">
-                  <h2 className="text-base font-semibold text-[#0a0a0a]">{result.pageTitle}</h2>
+                <div className="mt-1.5 flex flex-wrap items-baseline gap-3">
+                  <h2 className="text-xl font-medium tracking-tight text-[#0a0a0a]">
+                    {result.pageTitle}
+                  </h2>
                   <a
                     href={result.finalUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="font-mono-tech inline-flex items-center gap-1 text-xs text-[#52525b] hover:text-[#0a0a0a]"
+                    className="font-mono-tech inline-flex items-center gap-1 text-xs text-[#666666] hover:text-[#0a0a0a]"
                   >
-                    {new URL(result.finalUrl).hostname}
+                    {result.finalUrl}
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
@@ -407,165 +475,148 @@ export default function App() {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => downloadText(`livefix-${result.id}.css`, result.patchFiles.css, 'text/css')}
-                  className="font-mono-tech inline-flex items-center gap-1.5 border border-[#0a0a0a] bg-[#d4f22e] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#0a0a0a] transition hover:bg-[#c5e619]"
+                  onClick={() => {
+                    const shareUrl = `${window.location.origin}/?audit=${result.id}`;
+                    copyWithFeedback('share', shareUrl);
+                  }}
+                  className="font-mono-tech inline-flex items-center gap-1.5 border border-[#e5e5e5] bg-white px-3 py-1.5 text-[11px] uppercase tracking-[0.1em] text-[#0a0a0a] transition hover:border-[#0a0a0a]"
                 >
-                  <Download className="h-3.5 w-3.5" />
-                  Download Patch (.css)
+                  {copiedKey === 'share' ? <Check className="h-3 w-3" /> : <Link2 className="h-3 w-3" />}
+                  {copiedKey === 'share' ? 'Link Copied' : 'Share Report'}
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => copyWithFeedback('pr', result.patchFiles.prMarkdown || '')}
+                  className="font-mono-tech inline-flex items-center gap-1.5 border border-[#e5e5e5] bg-white px-3 py-1.5 text-[11px] uppercase tracking-[0.1em] text-[#0a0a0a] transition hover:border-[#0a0a0a]"
+                >
+                  {copiedKey === 'pr' ? <Check className="h-3 w-3" /> : <GitHubLogo className="h-3.5 w-3.5" />}
+                  {copiedKey === 'pr' ? 'PR Markdown Copied' : 'Copy GitHub PR'}
+                </button>
+
                 <button
                   type="button"
                   onClick={() =>
-                    downloadText(
-                      `livefix-report-${result.id}.json`,
-                      JSON.stringify(result, null, 2),
-                      'application/json'
-                    )
+                    downloadText(`livefix-${result.id}.css`, result.patchFiles.css, 'text/css')
                   }
-                  className="font-mono-tech inline-flex items-center gap-1.5 border border-[#e4e4e7] bg-white px-3 py-1.5 text-[11px] font-medium uppercase tracking-wider text-[#0a0a0a] transition hover:border-[#0a0a0a]"
+                  className="font-mono-tech inline-flex items-center gap-1.5 bg-[#d4f22e] px-3.5 py-1.5 text-[11px] font-medium uppercase tracking-[0.1em] text-[#0a0a0a] transition hover:bg-[#c6e61a]"
                 >
-                  <Download className="h-3.5 w-3.5" />
-                  JSON Report
+                  <Download className="h-3 w-3" />
+                  Patch (.css)
                 </button>
               </div>
             </div>
 
-            {/* 4 Key Metric Tiles */}
-            <div className="grid grid-cols-2 divide-x divide-y divide-[#e4e4e7] lg:grid-cols-4 lg:divide-y-0">
-              <div className="p-5">
-                <div className="font-mono-tech text-[11px] uppercase tracking-wider text-[#71717a]">
-                  Verified Score Jump
+            {/* Hairline Editorial Metric Row */}
+            <div className="grid grid-cols-2 border-y border-[#e5e5e5] lg:grid-cols-4 lg:divide-x lg:divide-[#e5e5e5]">
+              <div className="py-5 pr-5">
+                <div className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-[#8f8f8f]">
+                  Verified Score
                 </div>
                 <div className="font-mono-tech mt-2 flex items-baseline gap-2">
-                  <span className="text-2xl font-medium text-[#71717a]">
-                    {result.before.overallScore}
-                  </span>
-                  <span className="text-sm text-[#a1a1aa]">→</span>
-                  <span className="text-3xl font-semibold text-[#0a0a0a]">
+                  <span className="text-2xl text-[#8f8f8f]">{result.before.overallScore}</span>
+                  <span className="text-xs text-[#bdbdbd]">→</span>
+                  <span className="text-3xl font-medium text-[#0a0a0a]">
                     {result.after.overallScore}
                   </span>
                   {result.scoreDelta > 0 && (
-                    <span className="bg-[#d4f22e] px-1.5 py-0.5 text-xs font-semibold text-[#0a0a0a]">
-                      +{result.scoreDelta} pts
+                    <span className="bg-[#d4f22e] px-1.5 py-0.5 text-[11px] font-medium text-[#0a0a0a]">
+                      +{result.scoreDelta}
                     </span>
                   )}
                 </div>
               </div>
 
-              <div className="p-5">
-                <div className="font-mono-tech text-[11px] uppercase tracking-wider text-[#71717a]">
-                  Issues Patched Live
+              <div className="py-5 lg:px-6">
+                <div className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-[#8f8f8f]">
+                  Patched Live
                 </div>
                 <div className="font-mono-tech mt-2 flex items-baseline gap-2">
-                  <span className="text-3xl font-semibold text-[#0a0a0a]">
+                  <span className="text-3xl font-medium text-[#0a0a0a]">
                     {result.verifiedFixedCount}
                   </span>
-                  <span className="text-sm text-[#71717a]">/ {result.issues.length} detected</span>
+                  <span className="text-xs text-[#8f8f8f]">of {result.issues.length} issues</span>
                 </div>
               </div>
 
-              <div className="p-5">
-                <div className="font-mono-tech text-[11px] uppercase tracking-wider text-[#71717a]">
-                  Nexus Auto Throughput
+              <div className="border-t border-[#e5e5e5] py-5 pr-5 lg:border-t-0 lg:px-6">
+                <div className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-[#8f8f8f]">
+                  Nexus Speed
                 </div>
                 <div className="font-mono-tech mt-2 flex items-baseline gap-2">
-                  <span className="text-3xl font-semibold text-[#0a0a0a]">
+                  <span className="text-3xl font-medium text-[#0a0a0a]">
                     {result.nexusTotals.avgTokensPerSec}
                   </span>
-                  <span className="text-xs text-[#71717a]">tok/s avg · {result.nexusTotals.calls} calls</span>
+                  <span className="text-xs text-[#8f8f8f]">tok/s avg</span>
                 </div>
               </div>
 
-              <div className="p-5">
-                <div className="font-mono-tech text-[11px] uppercase tracking-wider text-[#71717a]">
+              <div className="border-t border-[#e5e5e5] py-5 lg:border-t-0 lg:pl-6">
+                <div className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-[#8f8f8f]">
                   Open-Weight Savings
                 </div>
                 <div className="font-mono-tech mt-2 flex items-baseline gap-2">
-                  <span className="text-3xl font-semibold text-[#0a0a0a]">
+                  <span className="text-3xl font-medium text-[#0a0a0a]">
                     {result.nexusTotals.savingsPct}%
                   </span>
-                  <span className="text-xs text-[#71717a]">
-                    ${result.nexusTotals.totalCostUsd.toFixed(5)} spent
+                  <span className="text-xs text-[#8f8f8f]">
+                    ${result.nexusTotals.totalCostUsd.toFixed(5)}
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Category Breakdown Strip */}
-            <div className="grid grid-cols-2 gap-4 border-t border-[#e4e4e7] bg-[#fafafa] px-5 py-4 sm:grid-cols-4">
+            {/* Category Scores Line */}
+            <div className="grid grid-cols-2 gap-6 border-b border-[#e5e5e5] py-4 sm:grid-cols-4">
               {(['accessibility', 'seo', 'links', 'console'] as IssueCategory[]).map((cat) => {
-                const beforeVal = result.before.categoryScores[cat];
-                const afterVal = result.after.categoryScores[cat];
-                const delta = afterVal - beforeVal;
+                const b = result.before.categoryScores[cat];
+                const a = result.after.categoryScores[cat];
+                const delta = a - b;
                 return (
                   <div key={cat}>
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-[#52525b]">{CATEGORY_LABELS[cat]}</span>
-                      <span className="font-mono-tech font-semibold text-[#0a0a0a]">
-                        {beforeVal} → {afterVal}
-                        {delta > 0 && <span className="ml-1 text-[#16a34a]">+{delta}</span>}
+                      <span className="text-[#666666]">{CATEGORY_LABELS[cat]}</span>
+                      <span className="font-mono-tech text-[#0a0a0a]">
+                        {b} → {a}
+                        {delta > 0 && <span className="ml-1 text-[#0a0a0a] bg-[#d4f22e] px-1">+{delta}</span>}
                       </span>
                     </div>
-                    <div className="mt-1.5 h-1.5 w-full bg-[#e4e4e7]">
-                      <div
-                        className="h-full bg-[#0a0a0a] transition-all duration-700"
-                        style={{ width: `${afterVal}%` }}
-                      />
+                    <div className="mt-2 h-px w-full bg-[#e5e5e5]">
+                      <div className="h-[2px] bg-[#0a0a0a]" style={{ width: `${a}%` }} />
                     </div>
                   </div>
                 );
               })}
             </div>
-
-            {/* Executive Summary */}
-            <div className="border-t border-[#e4e4e7] px-5 py-4">
-              <p className="text-sm text-[#0a0a0a]">{result.patch.summary}</p>
-              {result.patch.highlights.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {result.patch.highlights.map((h, idx) => (
-                    <span
-                      key={idx}
-                      className="inline-flex items-center gap-1.5 border border-[#e4e4e7] bg-[#fafafa] px-2.5 py-1 text-xs text-[#52525b]"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[#16a34a]" />
-                      {h}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
           </section>
 
-          {/* Interactive Before vs After Screenshot Comparison */}
+          {/* Interactive Before / After Proof Canvas */}
           <CompareSlider
             beforeUrl={result.before.screenshotUrl}
             afterUrl={result.after.screenshotUrl}
             beforeScore={result.before.overallScore}
             afterScore={result.after.overallScore}
             url={result.finalUrl}
+            viewport={result.viewport}
           />
 
-          {/* Two-Column Studio: Issues Inspector + Downloadable Patch Code */}
-          <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* Issues Inspector */}
-            <div className="border border-[#e4e4e7] bg-white lg:col-span-7">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e4e4e7] bg-[#fafafa] px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <ShieldAlert className="h-4 w-4 text-[#0a0a0a]" />
-                  <span className="font-mono-tech text-xs font-semibold uppercase tracking-wider text-[#0a0a0a]">
-                    Detected Issues ({filteredIssues.length})
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1">
+          {/* Issues & Patch Code Split */}
+          <section className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e5e5e5] pb-3">
+                <span className="font-mono-tech text-[11px] uppercase tracking-[0.14em] text-[#0a0a0a]">
+                  Detected Issues ({filteredIssues.length})
+                </span>
+                <div className="flex flex-wrap gap-3">
                   {(['all', 'accessibility', 'seo', 'links', 'console'] as const).map((tab) => (
                     <button
                       key={tab}
                       type="button"
                       onClick={() => setCategoryFilter(tab)}
-                      className={`font-mono-tech px-2 py-0.5 text-[10px] uppercase tracking-wider transition ${
+                      className={`font-mono-tech text-[11px] uppercase tracking-[0.1em] transition ${
                         categoryFilter === tab
-                          ? 'bg-[#0a0a0a] text-white'
-                          : 'border border-[#e4e4e7] bg-white text-[#52525b] hover:text-[#0a0a0a]'
+                          ? 'text-[#0a0a0a] underline underline-offset-4'
+                          : 'text-[#8f8f8f] hover:text-[#0a0a0a]'
                       }`}
                     >
                       {tab === 'all' ? 'All' : CATEGORY_LABELS[tab]}
@@ -574,149 +625,123 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="divide-y divide-[#e4e4e7]">
-                {filteredIssues.length === 0 ? (
-                  <div className="p-8 text-center text-sm text-[#71717a]">
-                    No issues found in this category.
-                  </div>
-                ) : (
-                  filteredIssues.map((issue) => (
-                    <div key={issue.id} className="p-4 transition hover:bg-[#fafafa]">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`font-mono-tech px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
-                              issue.severity === 'critical'
-                                ? 'bg-red-100 text-red-700'
-                                : issue.severity === 'warning'
-                                  ? 'bg-amber-100 text-amber-800'
-                                  : 'bg-zinc-100 text-zinc-700'
-                            }`}
-                          >
-                            {issue.severity}
-                          </span>
-                          <span className="text-sm font-semibold text-[#0a0a0a]">{issue.title}</span>
-                        </div>
-
-                        <span
-                          className={`font-mono-tech px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                            issue.status === 'verified_fixed'
-                              ? 'border border-[#0a0a0a] bg-[#d4f22e] text-[#0a0a0a]'
-                              : 'border border-[#e4e4e7] bg-[#f4f4f5] text-[#52525b]'
-                          }`}
-                        >
-                          {issue.status === 'verified_fixed' ? '✓ Verified Fixed' : 'Server Fix'}
+              <div className="divide-y divide-[#e5e5e5]">
+                {filteredIssues.map((issue) => (
+                  <div key={issue.id} className="py-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <span className="font-mono-tech mr-2 text-[10px] uppercase tracking-[0.1em] text-[#8f8f8f]">
+                          {issue.severity}
                         </span>
+                        <span className="text-sm font-medium text-[#0a0a0a]">{issue.title}</span>
                       </div>
-
-                      <p className="mt-1.5 text-xs leading-relaxed text-[#52525b]">{issue.detail}</p>
-
-                      {issue.selector && (
-                        <div className="font-mono-tech mt-2 inline-block border border-[#e4e4e7] bg-[#fafafa] px-2 py-0.5 text-[11px] text-[#52525b]">
-                          {issue.selector}
-                        </div>
-                      )}
+                      <span
+                        className={`font-mono-tech shrink-0 px-2 py-0.5 text-[10px] uppercase tracking-[0.1em] ${
+                          issue.status === 'verified_fixed'
+                            ? 'bg-[#d4f22e] text-[#0a0a0a]'
+                            : 'border border-[#e5e5e5] text-[#666666]'
+                        }`}
+                      >
+                        {issue.status === 'verified_fixed' ? 'Verified Fixed' : 'Server Fix'}
+                      </span>
                     </div>
-                  ))
-                )}
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#666666]">{issue.detail}</p>
+                    {issue.selector && (
+                      <div className="font-mono-tech mt-2 text-[11px] text-[#8f8f8f]">
+                        {issue.selector}
+                      </div>
+                    )}
+                  </div>
+                ))}
               </div>
             </div>
 
-            {/* Downloadable Patch Code */}
-            <div className="flex flex-col border border-[#e4e4e7] bg-white lg:col-span-5">
-              <div className="flex items-center justify-between border-b border-[#e4e4e7] bg-[#fafafa] px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <Code2 className="h-4 w-4 text-[#0a0a0a]" />
-                  <span className="font-mono-tech text-xs font-semibold uppercase tracking-wider text-[#0a0a0a]">
-                    Ready-to-Drop Patch
-                  </span>
+            <div className="flex flex-col border border-[#e5e5e5] bg-white lg:col-span-5">
+              <div className="flex items-center justify-between border-b border-[#e5e5e5] px-4 py-3">
+                <div className="flex items-center gap-3">
+                  {[
+                    { id: 'css' as const, label: 'patch.css' },
+                    { id: 'html' as const, label: '<head>' },
+                    { id: 'script' as const, label: 'dom.js' },
+                    { id: 'pr' as const, label: 'PR.md' },
+                  ].map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setPatchTab(t.id)}
+                      className={`font-mono-tech text-[11px] transition ${
+                        patchTab === t.id
+                          ? 'text-[#0a0a0a] underline underline-offset-4'
+                          : 'text-[#8f8f8f] hover:text-[#0a0a0a]'
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
                 </div>
                 <button
                   type="button"
-                  onClick={copyActivePatch}
-                  className="font-mono-tech inline-flex items-center gap-1 border border-[#e4e4e7] bg-white px-2.5 py-1 text-[11px] text-[#0a0a0a] transition hover:border-[#0a0a0a]"
+                  onClick={() => copyWithFeedback('code', activePatchCode)}
+                  className="font-mono-tech inline-flex items-center gap-1 text-[11px] text-[#0a0a0a] hover:opacity-70"
                 >
-                  {copied ? <Check className="h-3 w-3 text-[#16a34a]" /> : <Copy className="h-3 w-3" />}
-                  {copied ? 'Copied' : 'Copy'}
+                  {copiedKey === 'code' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                  {copiedKey === 'code' ? 'Copied' : 'Copy'}
                 </button>
               </div>
 
-              <div className="flex border-b border-[#e4e4e7] bg-white px-2 pt-2">
-                {[
-                  { id: 'css' as const, label: 'patch.css' },
-                  { id: 'html' as const, label: '<head> meta' },
-                  { id: 'script' as const, label: 'dom-fix.js' },
-                ].map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setPatchTab(t.id)}
-                    className={`font-mono-tech border-b-2 px-3 pb-2 text-xs transition ${
-                      patchTab === t.id
-                        ? 'border-[#0a0a0a] font-semibold text-[#0a0a0a]'
-                        : 'border-transparent text-[#71717a] hover:text-[#0a0a0a]'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-
-              <pre className="font-mono-tech flex-1 overflow-auto bg-[#0a0a0a] p-4 text-[11px] leading-relaxed text-[#e4e4e7] max-h-[460px]">
+              <pre className="font-mono-tech max-h-[480px] flex-1 overflow-auto bg-[#0a0a0a] p-4 text-[11px] leading-relaxed text-[#e5e5e5]">
                 {activePatchCode}
               </pre>
             </div>
           </section>
 
-          {/* Fireworks Nexus Routing Ledger */}
-          <section className="border border-[#e4e4e7] bg-white">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e4e4e7] bg-[#fafafa] px-5 py-3.5">
+          {/* Per-Audit Fireworks Nexus Routing Ledger */}
+          <section className="border-t border-[#e5e5e5] pt-8">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Cpu className="h-4 w-4 text-[#0a0a0a]" />
-                <span className="font-mono-tech text-xs font-semibold uppercase tracking-wider text-[#0a0a0a]">
+                <FireworksLogo className="h-3.5 w-3.5 text-[#0a0a0a]" />
+                <span className="font-mono-tech text-[11px] uppercase tracking-[0.14em] text-[#0a0a0a]">
                   Fireworks Nexus Routing Ledger
                 </span>
               </div>
-              <span className="font-mono-tech text-[11px] text-[#52525b]">
-                model=&quot;auto&quot; · Open-Weight Only · {result.nexusTotals.totalTokens} total tokens
+              <span className="font-mono-tech text-[11px] text-[#8f8f8f]">
+                model=&quot;auto&quot; · open-weight-only · {result.nexusTotals.totalTokens} tokens
               </span>
             </div>
 
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto border border-[#e5e5e5]">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="font-mono-tech border-b border-[#e4e4e7] bg-white text-[10px] uppercase tracking-wider text-[#71717a]">
-                    <th className="px-5 py-3 font-medium">Parallel Task</th>
-                    <th className="px-4 py-3 font-medium">Model Chosen by Nexus Auto</th>
-                    <th className="px-4 py-3 text-right font-medium">Latency</th>
-                    <th className="px-4 py-3 text-right font-medium">Speed</th>
-                    <th className="px-4 py-3 text-right font-medium">Tokens</th>
-                    <th className="px-4 py-3 text-right font-medium">Nexus Cost</th>
-                    <th className="px-5 py-3 text-right font-medium">Savings</th>
+                  <tr className="font-mono-tech border-b border-[#e5e5e5] text-[10px] uppercase tracking-[0.12em] text-[#8f8f8f]">
+                    <th className="px-4 py-3 font-normal">Parallel Task</th>
+                    <th className="px-4 py-3 font-normal">Routed Open Model</th>
+                    <th className="px-4 py-3 text-right font-normal">Latency</th>
+                    <th className="px-4 py-3 text-right font-normal">Throughput</th>
+                    <th className="px-4 py-3 text-right font-normal">Tokens</th>
+                    <th className="px-4 py-3 text-right font-normal">Real Spend</th>
+                    <th className="px-4 py-3 text-right font-normal">Savings</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#e4e4e7]">
+                <tbody className="divide-y divide-[#e5e5e5]">
                   {result.nexusTraces.map((tr) => (
-                    <tr key={tr.id} className="hover:bg-[#fafafa]">
-                      <td className="px-5 py-3 font-medium text-[#0a0a0a]">{tr.task}</td>
-                      <td className="font-mono-tech px-4 py-3 text-[11px] text-[#0a0a0a]">
-                        <span className="border border-[#e4e4e7] bg-[#fafafa] px-2 py-0.5">
-                          {tr.routedModel}
-                        </span>
+                    <tr key={tr.id}>
+                      <td className="px-4 py-3 text-[#0a0a0a]">{tr.task}</td>
+                      <td className="font-mono-tech px-4 py-3 text-[11px] text-[#666666]">
+                        {tr.routedModel}
                       </td>
-                      <td className="font-mono-tech px-4 py-3 text-right text-[#52525b]">
+                      <td className="font-mono-tech px-4 py-3 text-right text-[#666666]">
                         {(tr.latencyMs / 1000).toFixed(2)}s
                       </td>
-                      <td className="font-mono-tech px-4 py-3 text-right font-semibold text-[#0a0a0a]">
+                      <td className="font-mono-tech px-4 py-3 text-right text-[#0a0a0a]">
                         {tr.tokensPerSec} tok/s
                       </td>
-                      <td className="font-mono-tech px-4 py-3 text-right text-[#52525b]">
+                      <td className="font-mono-tech px-4 py-3 text-right text-[#666666]">
                         {tr.totalTokens}
                       </td>
-                      <td className="font-mono-tech px-4 py-3 text-right text-[#52525b]">
+                      <td className="font-mono-tech px-4 py-3 text-right text-[#666666]">
                         ${tr.costUsd.toFixed(5)}
                       </td>
-                      <td className="font-mono-tech px-5 py-3 text-right font-semibold text-[#16a34a]">
+                      <td className="font-mono-tech px-4 py-3 text-right text-[#0a0a0a]">
                         -{tr.savingsPct}%
                       </td>
                     </tr>
@@ -728,72 +753,83 @@ export default function App() {
         </main>
       )}
 
-      {/* How It Works — Clean 3-column architectural grid when no audit is open yet */}
-      {!result && !loading && (
-        <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-          <div className="mb-6 flex items-center justify-between">
-            <span className="font-mono-tech text-[11px] uppercase tracking-[0.18em] text-[#71717a]">
-              HOW LIVEFIX WORKS
-            </span>
-            <span className="font-mono-tech text-[11px] text-[#71717a]">
-              ZERO FAKE DATA · 100% REAL BROWSER
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 divide-y divide-[#e4e4e7] border border-[#e4e4e7] md:grid-cols-3 md:divide-x md:divide-y-0">
-            <div className="p-6">
-              <div className="flex items-center justify-between">
-                <span className="font-mono-tech text-xs font-semibold text-[#71717a]">01</span>
-                <Layers className="h-4 w-4 text-[#0a0a0a]" />
+      {/* Live Cumulative Fireworks Nexus Analytics & Savings Ledger */}
+      {analytics && analytics.totalAudits > 0 && (
+        <section id="nexus-analytics" className="border-t border-[#e5e5e5] bg-[#fafafa]">
+          <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <FireworksLogo className="h-3.5 w-3.5 text-[#0a0a0a]" />
+                <span className="font-mono-tech text-[11px] uppercase tracking-[0.14em] text-[#0a0a0a]">
+                  Cumulative Fireworks Nexus Analytics &amp; Savings
+                </span>
               </div>
-              <h3 className="mt-4 text-base font-semibold text-[#0a0a0a]">Real Browser Scan</h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#52525b]">
-                Opens your live URL in headless Chromium, captures a Before screenshot, and measures
-                real WCAG contrast ratios, missing alt text, broken links, console errors, and SEO meta.
-              </p>
+              <span className="font-mono-tech text-[11px] text-[#8f8f8f]">
+                {analytics.modelsUsed.join(', ')}
+              </span>
             </div>
 
-            <div className="p-6">
-              <div className="flex items-center justify-between">
-                <span className="font-mono-tech text-xs font-semibold text-[#71717a]">02</span>
-                <Zap className="h-4 w-4 text-[#0a0a0a]" />
+            <div className="grid grid-cols-2 border border-[#e5e5e5] bg-white sm:grid-cols-3 lg:grid-cols-6 lg:divide-x lg:divide-[#e5e5e5]">
+              <div className="p-4">
+                <div className="font-mono-tech text-[10px] uppercase tracking-[0.12em] text-[#8f8f8f]">
+                  Verified Audits
+                </div>
+                <div className="font-mono-tech mt-1.5 text-2xl font-medium text-[#0a0a0a]">
+                  {analytics.totalAudits}
+                </div>
               </div>
-              <h3 className="mt-4 text-base font-semibold text-[#0a0a0a]">
-                Parallel Fireworks Nexus Patching
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#52525b]">
-                Routes accessibility, contrast, and SEO patch generation in parallel through{' '}
-                <strong className="text-[#0a0a0a]">Nexus Auto</strong> on ultra-fast open-weight models—logging
-                every model, speed, and real cost.
-              </p>
-            </div>
-
-            <div className="p-6">
-              <div className="flex items-center justify-between">
-                <span className="font-mono-tech text-xs font-semibold text-[#71717a]">03</span>
-                <Sparkles className="h-4 w-4 text-[#0a0a0a]" />
+              <div className="p-4">
+                <div className="font-mono-tech text-[10px] uppercase tracking-[0.12em] text-[#8f8f8f]">
+                  Issues Fixed
+                </div>
+                <div className="font-mono-tech mt-1.5 text-2xl font-medium text-[#0a0a0a]">
+                  {analytics.totalIssuesFixed}
+                </div>
               </div>
-              <h3 className="mt-4 text-base font-semibold text-[#0a0a0a]">Live Injection &amp; Proof</h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#52525b]">
-                Injects the real CSS, DOM, and metadata fixes directly into the live page, captures
-                the After screenshot, and re-runs the audit to prove the score went up.
-              </p>
+              <div className="p-4">
+                <div className="font-mono-tech text-[10px] uppercase tracking-[0.12em] text-[#8f8f8f]">
+                  Nexus Calls
+                </div>
+                <div className="font-mono-tech mt-1.5 text-2xl font-medium text-[#0a0a0a]">
+                  {analytics.totalNexusCalls}
+                </div>
+              </div>
+              <div className="p-4">
+                <div className="font-mono-tech text-[10px] uppercase tracking-[0.12em] text-[#8f8f8f]">
+                  Peak Speed
+                </div>
+                <div className="font-mono-tech mt-1.5 text-2xl font-medium text-[#0a0a0a]">
+                  {analytics.peakTokensPerSec}
+                  <span className="ml-1 text-[11px] text-[#8f8f8f]">tok/s</span>
+                </div>
+              </div>
+              <div className="p-4">
+                <div className="font-mono-tech text-[10px] uppercase tracking-[0.12em] text-[#8f8f8f]">
+                  Total Spend
+                </div>
+                <div className="font-mono-tech mt-1.5 text-2xl font-medium text-[#0a0a0a]">
+                  ${analytics.totalCostUsd.toFixed(4)}
+                </div>
+              </div>
+              <div className="p-4">
+                <div className="font-mono-tech text-[10px] uppercase tracking-[0.12em] text-[#8f8f8f]">
+                  Total Savings
+                </div>
+                <div className="font-mono-tech mt-1.5 text-2xl font-medium text-[#0a0a0a]">
+                  <span className="bg-[#d4f22e] px-1.5">{analytics.savingsPct}%</span>
+                </div>
+              </div>
             </div>
           </div>
         </section>
       )}
 
-      {/* Recent Audits History */}
+      {/* Recent Verified Audits Strip */}
       {history.length > 0 && (
-        <section id="recent-audits" className="border-t border-[#e4e4e7] bg-[#fafafa]">
-          <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-            <div className="mb-4 flex items-center justify-between">
-              <span className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.16em] text-[#52525b]">
-                RECENT VERIFIED AUDITS
-              </span>
-              <span className="font-mono-tech text-[11px] text-[#71717a]">
-                Click any scan to inspect
-              </span>
+        <section id="recent-audits" className="border-t border-[#e5e5e5] bg-white">
+          <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
+            <div className="mb-4 font-mono-tech text-[11px] uppercase tracking-[0.14em] text-[#8f8f8f]">
+              Recent Verified Audits
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {history.slice(0, 6).map((item) => (
@@ -801,27 +837,23 @@ export default function App() {
                   key={item.id}
                   type="button"
                   onClick={() => {
-                    setResult(item);
-                    setCategoryFilter('all');
+                    selectAudit(item);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className={`border bg-white p-4 text-left transition hover:border-[#0a0a0a] ${
-                    result?.id === item.id ? 'border-[#0a0a0a]' : 'border-[#e4e4e7]'
+                  className={`border p-4 text-left transition hover:border-[#0a0a0a] ${
+                    result?.id === item.id ? 'border-[#0a0a0a]' : 'border-[#e5e5e5]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-sm font-semibold text-[#0a0a0a]">
+                    <span className="truncate text-sm font-medium text-[#0a0a0a]">
                       {new URL(item.finalUrl).hostname}
                     </span>
-                    <span className="font-mono-tech shrink-0 bg-[#d4f22e] px-1.5 py-0.5 text-[11px] font-semibold text-[#0a0a0a]">
+                    <span className="font-mono-tech shrink-0 bg-[#d4f22e] px-1.5 py-0.5 text-[11px] text-[#0a0a0a]">
                       {item.before.overallScore} → {item.after.overallScore}
                     </span>
                   </div>
-                  <div className="font-mono-tech mt-2 flex items-center gap-3 text-[11px] text-[#71717a]">
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      {(item.durationMs / 1000).toFixed(1)}s
-                    </span>
+                  <div className="font-mono-tech mt-2 flex items-center gap-3 text-[11px] text-[#8f8f8f]">
+                    <span>{item.viewport}</span>
                     <span>{item.verifiedFixedCount} fixed</span>
                     <span>{item.nexusTotals.avgTokensPerSec} tok/s</span>
                   </div>
@@ -832,17 +864,18 @@ export default function App() {
         </section>
       )}
 
-      {/* Quiet Footer */}
-      <footer className="border-t border-[#e4e4e7] bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-xs text-[#71717a] sm:px-6">
-          <div className="font-mono-tech text-[11px]">
-            LiveFix · Fireworks Ultra-fast Buildathon (Indie Track · Open-Weight Only)
+      {/* Minimal Footer */}
+      <footer className="border-t border-[#e5e5e5] bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-xs text-[#8f8f8f] sm:px-8">
+          <div className="flex items-center gap-2 font-mono-tech text-[11px]">
+            <FireworksLogo className="h-3.5 w-3.5 text-[#0a0a0a]" />
+            <span>LiveFix · Fireworks Ultra-fast Buildathon · Indie Track (Open-Weight Only)</span>
           </div>
           <a
             href="https://app.devin.ai/sessions/d5c7e7185b054243a0368bea024b8c04"
             target="_blank"
             rel="noreferrer"
-            className="font-mono-tech text-[11px] text-[#52525b] underline-offset-4 hover:text-[#0a0a0a] hover:underline"
+            className="font-mono-tech text-[11px] text-[#666666] underline-offset-4 hover:text-[#0a0a0a] hover:underline"
           >
             Request changes
           </a>
