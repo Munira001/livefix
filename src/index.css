@@ -127,3 +127,122 @@ body {
 .animate-reticle {
   animation: reticle-breathe 3.2s ease-in-out infinite;
 }
+
+/* Premium Obsidian Dark Mode */
+html.dark {
+  color-scheme: dark;
+  --bg: #09090b;
+  --surface: #111113;
+  --text: #fafafa;
+  --muted: #a1a1aa;
+  --subtle: #71717a;
+  --rule: #27272a;
+  --rule-strong: #3f3f46;
+}
+
+html.dark body {
+  background: #09090b;
+  color: #fafafa;
+}
+
+html.dark .bg-white {
+  background-color: #111113 !important;
+}
+
+html.dark .bg-white\/90 {
+  background-color: rgba(9, 9, 11, 0.88) !important;
+}
+
+html.dark .bg-\[\#fafafa\],
+html.dark .bg-\[\#f8f8fa\],
+html.dark .bg-\[\#f4f4f5\] {
+  background-color: #18181b !important;
+}
+
+html.dark .bg-\[\#0a0a0a\] {
+  background-color: #fafafa !important;
+  color: #09090b !important;
+}
+
+html.dark .bg-\[\#0a0a0a\].text-white,
+html.dark .bg-\[\#0a0a0a\] .text-white {
+  color: #09090b !important;
+}
+
+html.dark .bg-\[\#0a0a0a\].text-\[\#d4f22e\] {
+  background-color: #18181b !important;
+  color: #d4f22e !important;
+}
+
+html.dark .text-\[\#0a0a0a\] {
+  color: #fafafa !important;
+}
+
+html.dark .bg-\[\#d4f22e\],
+html.dark .bg-\[\#d4f22e\] * {
+  color: #0a0a0a !important;
+}
+
+html.dark .text-\[\#666666\],
+html.dark .text-\[\#52525b\] {
+  color: #a1a1aa !important;
+}
+
+html.dark .text-\[\#71717a\],
+html.dark .text-\[\#8f8f8f\] {
+  color: #71717a !important;
+}
+
+html.dark .border-\[\#ececef\],
+html.dark .border-\[\#e5e5e7\],
+html.dark .border-\[\#e4e4e7\],
+html.dark .border-\[\#d4d4d8\] {
+  border-color: #27272a !important;
+}
+
+html.dark .divide-\[\#ececef\] > :not(:last-child) {
+  border-color: #27272a !important;
+}
+
+html.dark .hover\:border-\[\#0a0a0a\]:hover {
+  border-color: #52525b !important;
+}
+
+html.dark .hover\:text-\[\#0a0a0a\]:hover {
+  color: #ffffff !important;
+}
+
+html.dark .hover\:bg-white:hover {
+  background-color: #27272a !important;
+}
+
+html.dark .inspect-box {
+  border-color: #27272a;
+}
+
+html.dark .inspect-box::before,
+html.dark .inspect-box::after {
+  background: #09090b;
+  border-color: #52525b;
+}
+
+html.dark .inspect-box:hover,
+html.dark .inspect-box-active {
+  border-color: #d4f22e;
+}
+
+html.dark .inspect-box-active::before,
+html.dark .inspect-box-active::after {
+  border-color: #d4f22e;
+  background: #d4f22e;
+}
+
+/* Keep device frame chrome dark and authentic in both Light & Dark mode */
+html.dark [data-device-chrome="dark"] {
+  background-color: #141416 !important;
+  border-color: #27272a !important;
+}
+
+html.dark [data-device-screen] {
+  background-color: #ffffff !important;
+}

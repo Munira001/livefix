@@ -8,7 +8,9 @@ import {
   Link2,
   Loader2,
   Monitor,
+  Moon,
   Smartphone,
+  Sun,
 } from 'lucide-react';
 import {
   ChromiumLogo,
@@ -115,6 +117,15 @@ export default function App() {
   const [categoryFilter, setCategoryFilter] = useState<'all' | IssueCategory>('all');
   const [patchTab, setPatchTab] = useState<'css' | 'html' | 'script' | 'pr'>('css');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.localStorage.getItem('livefix-theme') === 'dark';
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    window.localStorage.setItem('livefix-theme', darkMode ? 'dark' : 'light');
+  }, [darkMode]);
 
   const decodedWord = useCyclingScrambleWord(HERO_CYCLE_WORDS);
 
@@ -279,6 +290,15 @@ export default function App() {
             >
               Docs
             </a>
+            <button
+              type="button"
+              onClick={() => setDarkMode((prev) => !prev)}
+              aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#e5e5e7] bg-[#fafafa] text-[#0a0a0a] transition hover:border-[#0a0a0a]"
+            >
+              {darkMode ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+            </button>
           </nav>
         </div>
       </header>
@@ -337,8 +357,8 @@ export default function App() {
               via Fireworks Nexus, and proves the score jumped.
             </p>
 
-            {/* Built with Fireworks Nexus + live Nexus Savings strip beneath subtitle */}
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            {/* Built with Fireworks Nexus strip beneath subtitle */}
+            <div className="mt-5 flex items-center justify-center">
               <a
                 href="https://nexus.fireworks.ai"
                 target="_blank"
@@ -349,20 +369,6 @@ export default function App() {
                 <FireworksLogo className="h-3 w-auto text-[#0a0a0a]" />
                 <span className="font-medium text-[#0a0a0a]">Fireworks Nexus</span>
               </a>
-
-              {analytics && analytics.totalAudits > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStudioTab('nexus');
-                    document.getElementById('studio')?.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                  className="font-mono-tech inline-flex items-center gap-1.5 rounded-full border border-[#e5e5e7] bg-white px-3.5 py-1.5 text-[11px] font-medium text-[#0a0a0a] transition hover:border-[#0a0a0a]"
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#d4f22e] ring-1 ring-[#0a0a0a]/20" />
-                  <span>Nexus Savings · {analytics.savingsPct}%</span>
-                </button>
-              )}
             </div>
 
             {/* Elevated unified pill/rounded command bar */}
@@ -586,26 +592,39 @@ export default function App() {
             </div>
 
             {/* Clean 4-Tab Workspace Switcher */}
-            <div className="flex items-center gap-1 overflow-x-auto border-b border-[#ececef] bg-[#fafafa] px-6 py-2.5 sm:px-8">
-              {[
-                { id: 'visual' as const, label: 'Visual Proof' },
-                { id: 'issues' as const, label: `Issues & Fixes (${result.issues.length})` },
-                { id: 'code' as const, label: 'Patch & HTML Export' },
-                { id: 'nexus' as const, label: 'Fireworks Nexus Telemetry' },
-              ].map((t) => (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ececef] bg-[#fafafa] px-6 py-2.5 sm:px-8">
+              <div className="flex items-center gap-1 overflow-x-auto">
+                {[
+                  { id: 'visual' as const, label: 'Visual Proof' },
+                  { id: 'issues' as const, label: `Issues & Fixes (${result.issues.length})` },
+                  { id: 'code' as const, label: 'Patch & HTML Export' },
+                  { id: 'nexus' as const, label: 'Fireworks Nexus Telemetry' },
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setStudioTab(t.id)}
+                    className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-medium transition ${
+                      studioTab === t.id
+                        ? 'bg-[#0a0a0a] text-white'
+                        : 'text-[#666666] hover:bg-white hover:text-[#0a0a0a]'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
+              {analytics && analytics.totalAudits > 0 && (
                 <button
-                  key={t.id}
                   type="button"
-                  onClick={() => setStudioTab(t.id)}
-                  className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-medium transition ${
-                    studioTab === t.id
-                      ? 'bg-[#0a0a0a] text-white'
-                      : 'text-[#666666] hover:bg-white hover:text-[#0a0a0a]'
-                  }`}
+                  onClick={() => setStudioTab('nexus')}
+                  className="font-mono-tech inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#e5e5e7] bg-white px-3 py-1 text-[10px] font-medium text-[#0a0a0a] transition hover:border-[#0a0a0a]"
                 >
-                  {t.label}
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#d4f22e] ring-1 ring-[#0a0a0a]/25" />
+                  <span>Nexus Savings · {analytics.savingsPct}%</span>
                 </button>
-              ))}
+              )}
             </div>
 
             {/* Tab Content Area */}
