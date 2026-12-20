@@ -2,7 +2,7 @@ services:
   - type: web
     name: livefix
     runtime: docker
-    plan: free
+    plan: starter
     healthCheckPath: /api/health
     envVars:
       - key: PORT
