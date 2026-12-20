@@ -180,8 +180,6 @@ Open `http://localhost:4000` in your browser.
 
 ---
 
-## Team — Fireworks Ultra-fast Buildathon (Indie Track)
+## License
 
-- **Munira Mohammed** ([@Munira001](https://github.com/Munira001))
-- **Shadrack Muusya** ([@benja4c](https://github.com/benja4c))
-- **Archilles Jacob** ([@Archillesjakins](https://github.com/Archillesjakins))
+MIT License — see [LICENSE](./LICENSE).
