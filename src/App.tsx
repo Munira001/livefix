@@ -118,6 +118,7 @@ export default function App() {
   const [patchTab, setPatchTab] = useState<'css' | 'html' | 'script' | 'pr'>('css');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [activeDocIdx, setActiveDocIdx] = useState<number>(0);
+  const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null);
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return window.localStorage.getItem('livefix-theme') === 'dark';
@@ -774,6 +775,68 @@ export default function App() {
                       </div>
                     ))}
                   </div>
+
+                  {result.securityHeaders && result.securityHeaders.length > 0 && (
+                    <div className="pt-4">
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div className="text-sm font-medium text-[#0a0a0a]">
+                            HTTP Security Headers
+                          </div>
+                          <div className="font-mono-tech text-[11px] text-[#8f8f8f]">
+                            Captured live from main document response headers
+                          </div>
+                        </div>
+                        {result.securityHeaders.some((h) => !h.present) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const missing = result.securityHeaders!
+                                .filter((h) => !h.present)
+                                .map((h) => `  ${h.header}: ${h.recommended}`)
+                                .join('\n');
+                              copyWithFeedback('sec-headers', `/*\n${missing}\n`);
+                            }}
+                            className="font-mono-tech inline-flex items-center gap-1.5 rounded-full border border-[#e4e4e7] bg-white px-3.5 py-1.5 text-[11px] text-[#0a0a0a] transition hover:border-[#0a0a0a]"
+                          >
+                            {copiedKey === 'sec-headers' ? (
+                              <Check className="h-3.5 w-3.5" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" />
+                            )}
+                            {copiedKey === 'sec-headers' ? 'Copied' : 'Copy _headers Patch'}
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="divide-y divide-[#ececef] border-y border-[#ececef]">
+                        {result.securityHeaders.map((h) => (
+                          <div
+                            key={h.header}
+                            className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <span className="font-mono-tech font-medium text-[#0a0a0a]">
+                                {h.header}
+                              </span>
+                              <div className="font-mono-tech mt-0.5 truncate text-[11px] text-[#8f8f8f]">
+                                {h.present ? h.value : `Recommended: ${h.recommended}`}
+                              </div>
+                            </div>
+                            <span
+                              className={`font-mono-tech shrink-0 rounded-full px-2.5 py-0.5 text-[10px] uppercase tracking-[0.08em] ${
+                                h.present
+                                  ? 'bg-[#d4f22e] font-medium text-[#0a0a0a]'
+                                  : 'border border-[#e4e4e7] text-[#666666]'
+                              }`}
+                            >
+                              {h.present ? 'Present' : 'Missing'}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -1256,7 +1319,21 @@ Content-Type: text/html; charset=utf-8
             <FireworksLogo className="h-3 w-auto text-[#0a0a0a]" />
             <span>LiveFix · Fireworks Ultra-fast Buildathon · Indie Track (Open-Weight Only)</span>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-5">
+            <button
+              type="button"
+              onClick={() => setLegalModal('privacy')}
+              className="font-mono-tech text-[11px] text-[#666666] transition hover:text-[#0a0a0a]"
+            >
+              Privacy
+            </button>
+            <button
+              type="button"
+              onClick={() => setLegalModal('terms')}
+              className="font-mono-tech text-[11px] text-[#666666] transition hover:text-[#0a0a0a]"
+            >
+              Terms
+            </button>
             <a
               href="https://github.com/Munira001/livefix"
               target="_blank"
@@ -1277,6 +1354,63 @@ Content-Type: text/html; charset=utf-8
           </div>
         </div>
       </footer>
+
+      {/* Minimal Privacy & Terms Modal */}
+      {legalModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setLegalModal(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-5 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-2xl border border-[#e5e5e7] bg-white p-6 shadow-2xl sm:p-8"
+          >
+            <div className="flex items-center justify-between border-b border-[#ececef] pb-4">
+              <h3 className="text-base font-semibold text-[#0a0a0a]">
+                {legalModal === 'privacy' ? 'Privacy Policy' : 'Terms of Use'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setLegalModal(null)}
+                className="font-mono-tech text-xs text-[#666666] transition hover:text-[#0a0a0a]"
+              >
+                Close ✕
+              </button>
+            </div>
+            {legalModal === 'privacy' ? (
+              <div className="mt-4 space-y-3 text-xs leading-relaxed text-[#666666]">
+                <p>
+                  LiveFix only inspects publicly accessible URLs that you explicitly submit. Private,
+                  localhost, and internal network addresses are blocked at the server level.
+                </p>
+                <p>
+                  We do not collect user accounts, passwords, cookies, or personal tracking data.
+                  Sanitized DOM summaries and issue metadata are routed to Fireworks Nexus (open-weight
+                  models only) solely to generate live CSS, DOM, and SEO patches.
+                </p>
+                <p>
+                  Generated screenshots, audit reports, and patched HTML snapshots are stored solely so
+                  you can view, share, or download your results.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-4 space-y-3 text-xs leading-relaxed text-[#666666]">
+                <p>
+                  LiveFix is provided as an open-source developer auditing and repair tool under the MIT
+                  License. All live patch injections occur strictly inside an isolated headless Chromium
+                  session and never modify the remote website&apos;s server.
+                </p>
+                <p>
+                  Only audit websites you own or have permission to inspect. Review exported CSS, DOM,
+                  HTML, and security header patches before deploying them to production.
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

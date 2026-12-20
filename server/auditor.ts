@@ -755,9 +755,45 @@ export async function runLiveFixAudit(
       }
     });
 
-    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 });
+    const navResponse = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 });
     await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
     await page.waitForTimeout(400);
+
+    const rawHeaders = navResponse?.headers() || {};
+    const getHeader = (name: string) => rawHeaders[name.toLowerCase()];
+    const cspVal = getHeader('content-security-policy');
+    const securityHeaders = [
+      {
+        header: 'Strict-Transport-Security',
+        present: Boolean(getHeader('strict-transport-security')),
+        value: getHeader('strict-transport-security'),
+        recommended: 'max-age=63072000; includeSubDomains; preload',
+      },
+      {
+        header: 'Content-Security-Policy',
+        present: Boolean(cspVal),
+        value: cspVal ? cspVal.slice(0, 120) : undefined,
+        recommended: "default-src 'self'; upgrade-insecure-requests",
+      },
+      {
+        header: 'X-Content-Type-Options',
+        present: (getHeader('x-content-type-options') || '').toLowerCase() === 'nosniff',
+        value: getHeader('x-content-type-options'),
+        recommended: 'nosniff',
+      },
+      {
+        header: 'X-Frame-Options',
+        present: Boolean(getHeader('x-frame-options') || (cspVal && cspVal.includes('frame-ancestors'))),
+        value: getHeader('x-frame-options') || (cspVal && cspVal.includes('frame-ancestors') ? 'via CSP frame-ancestors' : undefined),
+        recommended: 'DENY',
+      },
+      {
+        header: 'Referrer-Policy',
+        present: Boolean(getHeader('referrer-policy')),
+        value: getHeader('referrer-policy'),
+        recommended: 'strict-origin-when-cross-origin',
+      },
+    ];
 
     onProgress?.('scan', 'Capturing Before screenshot & running real DOM audit...', 32);
 
@@ -971,6 +1007,7 @@ export async function runLiveFixAudit(
       pageTitle: beforeSnapshot.title || new URL(beforeSnapshot.finalUrl).hostname,
       durationMs: Date.now() - startedAt,
       performance: perfMetrics,
+      securityHeaders,
       patchedHtmlUrl: `/api/audit/${id}/patched.html`,
       before: {
         overallScore: beforeSnapshot.overallScore,

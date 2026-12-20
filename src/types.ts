@@ -46,6 +46,13 @@ export interface PerformanceMetrics {
   transferKb: number;
 }
 
+export interface SecurityHeaderCheck {
+  header: string;
+  present: boolean;
+  value?: string;
+  recommended: string;
+}
+
 export interface AuditResult {
   id: string;
   createdAt: string;
@@ -55,6 +62,7 @@ export interface AuditResult {
   pageTitle: string;
   durationMs: number;
   performance?: PerformanceMetrics;
+  securityHeaders?: SecurityHeaderCheck[];
   patchedHtmlUrl?: string;
   before: {
     overallScore: number;
