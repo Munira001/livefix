@@ -10,14 +10,17 @@ import type {
   DomSnapshot,
   GeneratedPatch,
   NexusAnalyticsSummary,
+  PerformanceMetrics,
   ViewportMode,
 } from './types.js';
 
 export const DATA_DIR = '/home/ubuntu/livefix-data';
 export const SCREENSHOTS_DIR = path.join(DATA_DIR, 'screenshots');
+export const PATCHED_DIR = path.join(DATA_DIR, 'patched');
 export const HISTORY_FILE = path.join(DATA_DIR, 'history.json');
 
 fs.mkdirSync(SCREENSHOTS_DIR, { recursive: true });
+fs.mkdirSync(PATCHED_DIR, { recursive: true });
 
 function findChromeExecutable(): string {
   const candidates = [
@@ -761,6 +764,25 @@ export async function runLiveFixAudit(
     const beforeFile = `${id}-before.png`;
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, beforeFile), fullPage: false });
 
+    const perfMetrics: PerformanceMetrics = await page.evaluate(() => {
+      const nav = window.performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+      const paints = window.performance.getEntriesByType('paint');
+      const fp =
+        paints.find((p) => p.name === 'first-contentful-paint') ||
+        paints.find((p) => p.name === 'first-paint');
+      const resources = window.performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+      const transferBytes =
+        (nav?.transferSize || 0) +
+        resources.reduce((acc, r) => acc + (r.transferSize || r.encodedBodySize || 0), 0);
+      return {
+        domContentLoadedMs: Math.round(nav?.domContentLoadedEventEnd || 0),
+        firstPaintMs: Math.round(fp?.startTime || nav?.responseEnd || 0),
+        loadTimeMs: Math.round(nav?.loadEventEnd || nav?.domComplete || 0),
+        resourceCount: resources.length + 1,
+        transferKb: Math.max(1, Math.round(transferBytes / 1024)),
+      };
+    });
+
     const beforeSnapshot = await inspectDom(page, url, viewport, consoleErrors, networkErrors, true);
 
     onProgress?.('nexus', 'Routing parallel open-weight fixes through Fireworks Nexus Auto...', 58);
@@ -896,6 +918,14 @@ export async function runLiveFixAudit(
     const afterFile = `${id}-after.png`;
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, afterFile), fullPage: false });
 
+    // Save full live-patched HTML with <base href> so judges can open the repaired page locally
+    const rawPatchedHtml = await page.content();
+    const baseTag = `<base href="${beforeSnapshot.finalUrl.replace(/"/g, '&quot;')}" />`;
+    const patchedHtml = rawPatchedHtml.includes('<head>')
+      ? rawPatchedHtml.replace('<head>', `<head>\n  ${baseTag}`)
+      : `${baseTag}\n${rawPatchedHtml}`;
+    fs.writeFileSync(path.join(PATCHED_DIR, `${id}.html`), patchedHtml, 'utf8');
+
     // Re-audit live patched DOM (preserve runtime console errors honestly — those require server/code deploy)
     const afterSnapshot = await inspectDom(page, url, viewport, consoleErrors, networkErrors, false);
 
@@ -940,6 +970,8 @@ export async function runLiveFixAudit(
       finalUrl: beforeSnapshot.finalUrl,
       pageTitle: beforeSnapshot.title || new URL(beforeSnapshot.finalUrl).hostname,
       durationMs: Date.now() - startedAt,
+      performance: perfMetrics,
+      patchedHtmlUrl: `/api/audit/${id}/patched.html`,
       before: {
         overallScore: beforeSnapshot.overallScore,
         categoryScores: beforeSnapshot.categoryScores,

@@ -6,6 +6,7 @@ import {
   computeNexusAnalytics,
   getAuditById,
   loadHistory,
+  PATCHED_DIR,
   runLiveFixAudit,
   SCREENSHOTS_DIR,
 } from './auditor.js';
@@ -37,6 +38,18 @@ app.get('/api/history', (_req, res) => {
 
 app.get('/api/analytics', (_req, res) => {
   res.json(computeNexusAnalytics());
+});
+
+app.get('/api/audit/:id/patched.html', (req, res) => {
+  const safeId = req.params.id.replace(/[^a-z0-9]/gi, '');
+  const filePath = path.join(PATCHED_DIR, `${safeId}.html`);
+  if (!fs.existsSync(filePath)) {
+    res.status(404).json({ error: 'Patched HTML not found for this audit.' });
+    return;
+  }
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="livefix-patched-${safeId}.html"`);
+  res.sendFile(filePath);
 });
 
 app.get('/api/audit/:id', (req, res) => {

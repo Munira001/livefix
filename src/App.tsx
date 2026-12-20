@@ -490,6 +490,24 @@ export default function App() {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
+                  disabled={loading}
+                  onClick={() => {
+                    const nextVp: ViewportMode = result.viewport === 'desktop' ? 'mobile' : 'desktop';
+                    setViewport(nextVp);
+                    startAudit(result.finalUrl, nextVp);
+                  }}
+                  className="font-mono-tech inline-flex items-center gap-1.5 border border-[#e5e5e5] bg-white px-3 py-1.5 text-[11px] uppercase tracking-[0.1em] text-[#0a0a0a] transition hover:border-[#0a0a0a] disabled:opacity-40"
+                >
+                  {result.viewport === 'desktop' ? (
+                    <Smartphone className="h-3 w-3" />
+                  ) : (
+                    <Monitor className="h-3 w-3" />
+                  )}
+                  Re-Audit {result.viewport === 'desktop' ? 'Mobile' : 'Desktop'}
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => {
                     const shareUrl = `${window.location.origin}/?audit=${result.id}`;
                     copyWithFeedback('share', shareUrl);
@@ -508,6 +526,17 @@ export default function App() {
                   {copiedKey === 'pr' ? <Check className="h-3 w-3" /> : <GitHubLogo className="h-3.5 w-3.5" />}
                   {copiedKey === 'pr' ? 'PR Markdown Copied' : 'Copy GitHub PR'}
                 </button>
+
+                {result.patchedHtmlUrl && (
+                  <a
+                    href={result.patchedHtmlUrl}
+                    download
+                    className="font-mono-tech inline-flex items-center gap-1.5 border border-[#e5e5e5] bg-white px-3 py-1.5 text-[11px] uppercase tracking-[0.1em] text-[#0a0a0a] transition hover:border-[#0a0a0a]"
+                  >
+                    <Download className="h-3 w-3" />
+                    Patched HTML
+                  </a>
+                )}
 
                 <button
                   type="button"
@@ -603,6 +632,31 @@ export default function App() {
                 );
               })}
             </div>
+
+            {/* Real Browser Performance & Web Vitals Telemetry Strip */}
+            {result.performance && (
+              <div className="font-mono-tech flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-[#e5e5e5] py-3 text-[11px] text-[#666666]">
+                <span className="uppercase tracking-[0.14em] text-[#8f8f8f]">Web Vitals</span>
+                <span>
+                  First Paint <strong className="font-medium text-[#0a0a0a]">{result.performance.firstPaintMs}ms</strong>
+                </span>
+                <span>
+                  DOMContentLoaded{' '}
+                  <strong className="font-medium text-[#0a0a0a]">{result.performance.domContentLoadedMs}ms</strong>
+                </span>
+                <span>
+                  Load <strong className="font-medium text-[#0a0a0a]">{result.performance.loadTimeMs}ms</strong>
+                </span>
+                <span>
+                  Resources{' '}
+                  <strong className="font-medium text-[#0a0a0a]">{result.performance.resourceCount}</strong>
+                </span>
+                <span>
+                  Payload{' '}
+                  <strong className="font-medium text-[#0a0a0a]">{result.performance.transferKb} KB</strong>
+                </span>
+              </div>
+            )}
           </section>
 
           {/* Interactive Before / After Proof Canvas */}

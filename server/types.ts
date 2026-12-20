@@ -90,6 +90,14 @@ export interface GeneratedPatch {
   highlights: string[];
 }
 
+export interface PerformanceMetrics {
+  domContentLoadedMs: number;
+  firstPaintMs: number;
+  loadTimeMs: number;
+  resourceCount: number;
+  transferKb: number;
+}
+
 export interface AuditResult {
   id: string;
   createdAt: string;
@@ -98,6 +106,8 @@ export interface AuditResult {
   finalUrl: string;
   pageTitle: string;
   durationMs: number;
+  performance?: PerformanceMetrics;
+  patchedHtmlUrl?: string;
   before: {
     overallScore: number;
     categoryScores: CategoryScores;
