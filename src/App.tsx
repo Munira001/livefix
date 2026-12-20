@@ -337,8 +337,8 @@ export default function App() {
               via Fireworks Nexus, and proves the score jumped.
             </p>
 
-            {/* Built with Fireworks Nexus + GitHub strip beneath subtitle */}
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            {/* Built with Fireworks Nexus + live Nexus Savings strip beneath subtitle */}
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
               <a
                 href="https://nexus.fireworks.ai"
                 target="_blank"
@@ -350,15 +350,19 @@ export default function App() {
                 <span className="font-medium text-[#0a0a0a]">Fireworks Nexus</span>
               </a>
 
-              <a
-                href="https://github.com/Munira001/livefix"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#e5e5e7] bg-white px-3.5 py-1.5 text-xs font-medium text-[#0a0a0a] transition hover:border-[#0a0a0a]"
-              >
-                <GitHubLogo className="h-3.5 w-3.5" />
-                <span>GitHub</span>
-              </a>
+              {analytics && analytics.totalAudits > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudioTab('nexus');
+                    document.getElementById('studio')?.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className="font-mono-tech inline-flex items-center gap-1.5 rounded-full border border-[#e5e5e7] bg-white px-3.5 py-1.5 text-[11px] font-medium text-[#0a0a0a] transition hover:border-[#0a0a0a]"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#d4f22e] ring-1 ring-[#0a0a0a]/20" />
+                  <span>Nexus Savings · {analytics.savingsPct}%</span>
+                </button>
+              )}
             </div>
 
             {/* Elevated unified pill/rounded command bar */}
@@ -1205,14 +1209,25 @@ export default function App() {
             <FireworksLogo className="h-3 w-auto text-[#0a0a0a]" />
             <span>LiveFix · Fireworks Ultra-fast Buildathon · Indie Track (Open-Weight Only)</span>
           </div>
-          <a
-            href="https://app.devin.ai/sessions/d5c7e7185b054243a0368bea024b8c04"
-            target="_blank"
-            rel="noreferrer"
-            className="font-mono-tech text-[11px] text-[#666666] underline-offset-4 hover:text-[#0a0a0a] hover:underline"
-          >
-            Request changes
-          </a>
+          <div className="flex items-center gap-4">
+            <a
+              href="https://github.com/Munira001/livefix"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#e5e5e7] bg-[#fafafa] px-3.5 py-1.5 font-mono-tech text-[11px] font-medium text-[#0a0a0a] transition hover:border-[#0a0a0a]"
+            >
+              <GitHubLogo className="h-3.5 w-3.5" />
+              <span>GitHub</span>
+            </a>
+            <a
+              href="https://app.devin.ai/sessions/d5c7e7185b054243a0368bea024b8c04"
+              target="_blank"
+              rel="noreferrer"
+              className="font-mono-tech text-[11px] text-[#666666] underline-offset-4 hover:text-[#0a0a0a] hover:underline"
+            >
+              Request changes
+            </a>
+          </div>
         </div>
       </footer>
     </div>
