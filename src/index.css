@@ -238,6 +238,11 @@ html.dark .inspect-box-active::after {
 }
 
 /* Keep device frame chrome dark and authentic in both Light & Dark mode */
+html.dark .from-\[\#f7f7f8\],
+html.dark .bg-gradient-to-b.from-\[\#f7f7f8\] {
+  background-image: linear-gradient(to bottom, #131316, #0c0c0e) !important;
+}
+
 html.dark [data-device-chrome="dark"] {
   background-color: #141416 !important;
   border-color: #27272a !important;
