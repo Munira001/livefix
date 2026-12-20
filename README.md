@@ -13,7 +13,11 @@ Paste any public website URL. LiveFix opens it in a real headless Chromium brows
 
 <br />
 
-<img src="./docs/screenshots/hero-v8.png" alt="LiveFix Studio Hero" width="100%" />
+<img src="./docs/screenshots/hero-v8.png" alt="LiveFix Studio — Light Mode" width="100%" />
+
+<br />
+
+<img src="./docs/screenshots/hero-dark.png" alt="LiveFix Studio — Obsidian Dark Mode" width="100%" />
 
 </div>
 
