@@ -19,7 +19,8 @@ RUN npm ci --include=dev
 COPY . .
 RUN npm run build
 
-ENV NODE_ENV=production
+ENV NODE_ENV=production \
+    NODE_OPTIONS="--max-old-space-size=128"
 
 EXPOSE 10000
 

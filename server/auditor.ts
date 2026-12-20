@@ -739,11 +739,23 @@ async function runLiveFixAuditInternal(
       '--disable-setuid-sandbox',
       '--disable-dev-shm-usage',
       '--disable-gpu',
+      '--disable-software-rasterizer',
+      '--disable-accelerated-2d-canvas',
+      '--no-zygote',
+      '--renderer-process-limit=1',
+      '--disable-features=SitePerProcess,TranslateUI,AudioServiceOutOfProcess',
       '--disable-extensions',
       '--disable-background-networking',
+      '--disable-background-timer-throttling',
+      '--disable-backgrounding-occluded-windows',
+      '--disable-renderer-backgrounding',
       '--disable-default-apps',
+      '--disable-sync',
+      '--disable-translate',
+      '--metrics-recording-only',
       '--mute-audio',
-      '--js-flags=--max-old-space-size=192',
+      '--no-first-run',
+      '--js-flags=--max-old-space-size=128',
     ],
   });
 
@@ -767,8 +779,18 @@ async function runLiveFixAuditInternal(
           }
     );
     const page = await context.newPage();
+    const heavyBlockPattern =
+      /(googletagmanager\.com|google-analytics\.com|doubleclick\.net|hotjar\.com|intercom\.io|hs-scripts\.com|hubspot\.com|posthog\.com|segment\.io|mixpanel\.com|fullstory\.com|clarity\.ms|sentry\.io|youtube\.com\/embed|player\.vimeo\.com|\.(mp4|webm|mov|m3u8)(\?|$))/i;
     await page.route('**/*', (route) => {
-      if (route.request().resourceType() === 'media') {
+      const req = route.request();
+      const type = req.resourceType();
+      if (
+        type === 'media' ||
+        type === 'websocket' ||
+        type === 'eventsource' ||
+        type === 'manifest' ||
+        heavyBlockPattern.test(req.url())
+      ) {
         route.abort().catch(() => {});
       } else {
         route.continue().catch(() => {});
@@ -788,8 +810,8 @@ async function runLiveFixAuditInternal(
     });
 
     const navResponse = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 });
-    await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
-    await page.waitForTimeout(400);
+    await page.waitForLoadState('networkidle', { timeout: 2500 }).catch(() => {});
+    await page.waitForTimeout(300);
 
     const rawHeaders = navResponse?.headers() || {};
     const getHeader = (name: string) => rawHeaders[name.toLowerCase()];
@@ -830,7 +852,7 @@ async function runLiveFixAuditInternal(
     onProgress?.('scan', 'Capturing Before screenshot & running real DOM audit...', 32);
 
     const beforeFile = `${id}-before.png`;
-    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, beforeFile), fullPage: false });
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, beforeFile), fullPage: false, animations: 'disabled' });
 
     const perfMetrics: PerformanceMetrics = await page.evaluate(() => {
       const nav = window.performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
@@ -984,7 +1006,7 @@ async function runLiveFixAuditInternal(
     onProgress?.('verify', 'Re-running real browser audit & capturing After screenshot...', 90);
 
     const afterFile = `${id}-after.png`;
-    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, afterFile), fullPage: false });
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, afterFile), fullPage: false, animations: 'disabled' });
 
     // Save full live-patched HTML with <base href> so judges can open the repaired page locally
     const rawPatchedHtml = await page.content();
