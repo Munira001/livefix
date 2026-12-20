@@ -225,6 +225,7 @@ export default function App() {
 
     es.addEventListener('error', (ev) => {
       const msgEvent = ev as MessageEvent;
+      es.close();
       if (msgEvent.data) {
         try {
           const parsed = JSON.parse(msgEvent.data) as { error?: string };
@@ -232,12 +233,35 @@ export default function App() {
         } catch {
           setError('Audit failed. Please check the URL and try again.');
         }
-      } else {
-        setError('Connection interrupted while scanning. Please try again.');
+        setLoading(false);
+        setProgress(null);
+        return;
       }
-      setLoading(false);
-      setProgress(null);
-      es.close();
+
+      // Seamless fallback to POST /api/audit if SSE stream is interrupted by a proxy
+      setProgress({
+        step: 'fallback',
+        message: 'Completing live Chromium scan & Fireworks Nexus patches...',
+        percent: 55,
+      });
+      fetch('/api/audit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: raw, viewport: activeVp }),
+      })
+        .then(async (r) => {
+          const body = await r.json();
+          if (!r.ok) throw new Error(body.error || 'Audit failed.');
+          selectAudit(body as AuditResult);
+          refreshAnalyticsAndHistory(false);
+        })
+        .catch((err: unknown) => {
+          setError(err instanceof Error ? err.message : 'Connection interrupted while scanning. Please try again.');
+        })
+        .finally(() => {
+          setLoading(false);
+          setProgress(null);
+        });
     });
   };
 

@@ -63,6 +63,41 @@ app.get('/api/audit/:id/preview', (req, res) => {
   res.sendFile(filePath);
 });
 
+app.get('/api/audit/stream', async (req, res) => {
+  const url = typeof req.query.url === 'string' ? req.query.url : '';
+  const viewport = parseViewport(req.query.viewport);
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+
+  const heartbeat = setInterval(() => {
+    if (!res.writableEnded) res.write(': ping\n\n');
+  }, 3000);
+  req.on('close', () => clearInterval(heartbeat));
+
+  const send = (event: string, data: unknown) => {
+    if (!res.writableEnded) {
+      res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    }
+  };
+
+  try {
+    const result = await runLiveFixAudit(url, viewport, (step, message, percent) => {
+      send('progress', { step, message, percent });
+    });
+    send('result', result);
+    clearInterval(heartbeat);
+    res.end();
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Audit failed unexpectedly.';
+    send('error', { error: message });
+    clearInterval(heartbeat);
+    res.end();
+  }
+});
+
 app.get('/api/audit/:id', (req, res) => {
   const item = getAuditById(req.params.id);
   if (!item) {
@@ -81,31 +116,6 @@ app.post('/api/audit', async (req, res) => {
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Audit failed unexpectedly.';
     res.status(400).json({ error: message });
-  }
-});
-
-app.get('/api/audit/stream', async (req, res) => {
-  const url = typeof req.query.url === 'string' ? req.query.url : '';
-  const viewport = parseViewport(req.query.viewport);
-  res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
-  res.setHeader('Connection', 'keep-alive');
-  res.flushHeaders?.();
-
-  const send = (event: string, data: unknown) => {
-    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-  };
-
-  try {
-    const result = await runLiveFixAudit(url, viewport, (step, message, percent) => {
-      send('progress', { step, message, percent });
-    });
-    send('result', result);
-    res.end();
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Audit failed unexpectedly.';
-    send('error', { error: message });
-    res.end();
   }
 });
 
