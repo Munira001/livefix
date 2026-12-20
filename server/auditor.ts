@@ -701,7 +701,22 @@ function buildPrMarkdown(result: Omit<AuditResult, 'patchFiles'>, patchFiles: Au
   ].join('\n');
 }
 
-export async function runLiveFixAudit(
+let activeAuditChain: Promise<unknown> = Promise.resolve();
+
+export function runLiveFixAudit(
+  rawUrl: string,
+  viewport: ViewportMode = 'desktop',
+  onProgress?: (step: string, message: string, percent: number) => void
+): Promise<AuditResult> {
+  const task = activeAuditChain.then(
+    () => runLiveFixAuditInternal(rawUrl, viewport, onProgress),
+    () => runLiveFixAuditInternal(rawUrl, viewport, onProgress)
+  );
+  activeAuditChain = task.catch(() => {});
+  return task;
+}
+
+async function runLiveFixAuditInternal(
   rawUrl: string,
   viewport: ViewportMode = 'desktop',
   onProgress?: (step: string, message: string, percent: number) => void
@@ -719,7 +734,17 @@ export async function runLiveFixAudit(
   const browser = await chromium.launch({
     executablePath: findChromeExecutable(),
     headless: true,
-    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+    args: [
+      '--no-sandbox',
+      '--disable-setuid-sandbox',
+      '--disable-dev-shm-usage',
+      '--disable-gpu',
+      '--disable-extensions',
+      '--disable-background-networking',
+      '--disable-default-apps',
+      '--mute-audio',
+      '--js-flags=--max-old-space-size=192',
+    ],
   });
 
   const consoleErrors: string[] = [];
@@ -742,6 +767,13 @@ export async function runLiveFixAudit(
           }
     );
     const page = await context.newPage();
+    await page.route('**/*', (route) => {
+      if (route.request().resourceType() === 'media') {
+        route.abort().catch(() => {});
+      } else {
+        route.continue().catch(() => {});
+      }
+    });
 
     page.on('console', (msg) => {
       if (msg.type() === 'error') consoleErrors.push(msg.text());

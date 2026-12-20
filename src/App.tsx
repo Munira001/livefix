@@ -250,7 +250,15 @@ export default function App() {
         body: JSON.stringify({ url: raw, viewport: activeVp }),
       })
         .then(async (r) => {
-          const body = await r.json();
+          const text = await r.text();
+          let body: { error?: string } & Partial<AuditResult> = {};
+          try {
+            body = JSON.parse(text);
+          } catch {
+            throw new Error(
+              'The target site was too heavy for the browser worker or the server was restarting. Please retry in a few seconds.'
+            );
+          }
           if (!r.ok) throw new Error(body.error || 'Audit failed.');
           selectAudit(body as AuditResult);
           refreshAnalyticsAndHistory(false);
