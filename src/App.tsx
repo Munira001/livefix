@@ -41,17 +41,21 @@ const PIPELINE_STEPS = [
 ];
 
 const SCRAMBLE_CHARS = '+>i!X#/*01';
+const HERO_CYCLE_WORDS = ['heal', 'audit', 'patch', 'prove'];
 
-function useScrambleWord(target: string) {
-  const [display, setDisplay] = useState(target);
+function useCyclingScrambleWord(words: string[]) {
+  const [wordIndex, setWordIndex] = useState(0);
+  const [display, setDisplay] = useState(words[0]);
+
   useEffect(() => {
+    const target = words[wordIndex];
     let frame = 0;
-    const totalFrames = 18;
-    const timer = setInterval(() => {
+    const totalFrames = 14;
+    const scrambleTimer = setInterval(() => {
       frame += 1;
       if (frame >= totalFrames) {
         setDisplay(target);
-        clearInterval(timer);
+        clearInterval(scrambleTimer);
         return;
       }
       const settled = Math.floor((frame / totalFrames) * target.length);
@@ -62,9 +66,18 @@ function useScrambleWord(target: string) {
         )
         .join('');
       setDisplay(next);
-    }, 55);
-    return () => clearInterval(timer);
-  }, [target]);
+    }, 48);
+
+    const nextWordTimer = setTimeout(() => {
+      setWordIndex((prev) => (prev + 1) % words.length);
+    }, 2800);
+
+    return () => {
+      clearInterval(scrambleTimer);
+      clearTimeout(nextWordTimer);
+    };
+  }, [wordIndex, words]);
+
   return display;
 }
 
@@ -100,7 +113,7 @@ export default function App() {
   const [patchTab, setPatchTab] = useState<'css' | 'html' | 'script' | 'pr'>('css');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  const decodedWord = useScrambleWord('fix');
+  const decodedWord = useCyclingScrambleWord(HERO_CYCLE_WORDS);
 
   const refreshAnalyticsAndHistory = async (autoSelectLatest = false) => {
     try {
@@ -268,9 +281,9 @@ export default function App() {
       {/* Pure Inspect Editorial Hero */}
       <section className="relative border-b border-[#e5e5e5]">
         <div className="mx-auto max-w-5xl px-5 pb-20 pt-20 sm:px-8 sm:pb-24 sm:pt-24">
-          {/* Authentic Inspect-style floating collaborator cursors */}
+          {/* Smoothly gliding collaborator cursors */}
           <div className="pointer-events-none hidden lg:block">
-            <div className="absolute left-14 top-16 flex items-start gap-1">
+            <div className="animate-cursor-left absolute left-14 top-16 flex items-start gap-1">
               <CursorArrow className="mt-0.5 h-3.5 w-3.5" />
               <div className="flex flex-col items-start">
                 <span className="font-mono-tech bg-[#0a0a0a] px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] text-white">
@@ -282,7 +295,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="absolute right-14 top-28 flex items-start gap-1">
+            <div className="animate-cursor-right absolute right-14 top-28 flex items-start gap-1">
               <CursorArrow className="mt-0.5 h-3.5 w-3.5" />
               <div className="flex flex-col items-start">
                 <span className="font-mono-tech bg-[#0a0a0a] px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] text-[#d4f22e]">
@@ -297,18 +310,20 @@ export default function App() {
 
           <div className="mx-auto max-w-3xl text-center">
             <p className="font-mono-tech mb-7 text-[11px] uppercase tracking-[0.22em] text-[#666666]">
-              INTRODUCING LIVEFIX
+              AUTONOMOUS LIVE SITE REPAIR
             </p>
 
-            <h1 className="text-[46px] font-normal leading-[1.06] tracking-[-0.045em] text-[#0a0a0a] sm:text-[72px] md:text-[84px]">
+            <h1 className="text-[44px] font-normal leading-[1.06] tracking-[-0.045em] text-[#0a0a0a] sm:text-[70px] md:text-[82px]">
               <span className="block">
-                <span className="inspect-box">A</span>
-                <span className="inspect-box">smarter</span>
+                <span className="inspect-box">Ship</span>
+                <span className="inspect-box">sites</span>
               </span>
               <span className="block">
-                <span className="inspect-box">way</span>
-                <span className="inspect-box">to</span>
-                <span className="inspect-box inspect-box-active font-mono-tech">{decodedWord}</span>
+                <span className="inspect-box">that</span>
+                <span className="inspect-box">self-</span>
+                <span className="inspect-box inspect-box-active animate-reticle font-mono-tech min-w-[3.1ch] text-center">
+                  {decodedWord}
+                </span>
               </span>
             </h1>
 
