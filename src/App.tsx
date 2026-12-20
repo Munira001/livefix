@@ -1317,7 +1317,7 @@ Content-Type: text/html; charset=utf-8
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-xs text-[#8f8f8f] sm:px-8">
           <div className="flex items-center gap-2 font-mono-tech text-[11px]">
             <FireworksLogo className="h-3 w-auto text-[#0a0a0a]" />
-            <span>LiveFix · Fireworks Ultra-fast Buildathon · Indie Track (Open-Weight Only)</span>
+            <span>© 2026 LiveFix · Built with Fireworks Nexus</span>
           </div>
           <div className="flex flex-wrap items-center gap-5">
             <button
