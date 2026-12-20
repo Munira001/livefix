@@ -273,6 +273,12 @@ export default function App() {
             >
               How it Works
             </a>
+            <a
+              href="#docs"
+              className="text-xs font-medium text-[#666666] transition hover:text-[#0a0a0a]"
+            >
+              Docs
+            </a>
             <button
               type="button"
               onClick={() => {
@@ -1059,6 +1065,146 @@ export default function App() {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Clean API & Developer Docs Section */}
+      <section id="docs" className="border-t border-[#ececef] bg-white">
+        <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <div className="font-mono-tech text-[11px] uppercase tracking-[0.2em] text-[#71717a]">
+                DEVELOPER DOCUMENTATION
+              </div>
+              <h2 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-[#0a0a0a] sm:text-3xl">
+                Live REST &amp; SSE API Reference
+              </h2>
+            </div>
+            <a
+              href="https://github.com/Munira001/livefix#api-reference"
+              target="_blank"
+              rel="noreferrer"
+              className="font-mono-tech inline-flex items-center gap-1.5 rounded-full border border-[#e4e4e7] bg-[#fafafa] px-4 py-2 text-[11px] font-medium text-[#0a0a0a] transition hover:border-[#0a0a0a]"
+            >
+              <GitHubLogo className="h-3.5 w-3.5" />
+              Full README on GitHub
+            </a>
+          </div>
+
+          <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Endpoints List */}
+            <div className="overflow-hidden rounded-2xl border border-[#e5e5e7] bg-white lg:col-span-7">
+              <div className="font-mono-tech border-b border-[#ececef] bg-[#fafafa] px-5 py-3 text-[10px] uppercase tracking-[0.14em] text-[#71717a]">
+                LIVE ENDPOINTS
+              </div>
+              <div className="divide-y divide-[#ececef]">
+                {[
+                  {
+                    method: 'POST',
+                    path: '/api/audit',
+                    desc: 'Run a full Chromium audit + Fireworks Nexus repair and return JSON.',
+                  },
+                  {
+                    method: 'GET',
+                    path: '/api/audit/stream?url=...&viewport=desktop|mobile',
+                    desc: 'Stream live Server-Sent Events (SSE) progress and final verified result.',
+                  },
+                  {
+                    method: 'GET',
+                    path: '/api/audit/:id/preview',
+                    desc: 'Render the live-patched HTML page inline in a browser tab.',
+                  },
+                  {
+                    method: 'GET',
+                    path: '/api/audit/:id/patched.html',
+                    desc: 'Download the full repaired HTML document with base tag preserved.',
+                  },
+                  {
+                    method: 'GET',
+                    path: '/api/analytics',
+                    desc: 'Fetch cumulative Fireworks Nexus tokens, throughput, spend & savings.',
+                  },
+                  {
+                    method: 'GET',
+                    path: '/api/health',
+                    desc: 'Verify service uptime and open-weight-only Nexus configuration.',
+                  },
+                ].map((ep) => (
+                  <div
+                    key={ep.path}
+                    className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className={`font-mono-tech rounded px-2 py-0.5 text-[10px] font-semibold ${
+                          ep.method === 'POST'
+                            ? 'bg-[#d4f22e] text-[#0a0a0a]'
+                            : 'bg-[#0a0a0a] text-white'
+                        }`}
+                      >
+                        {ep.method}
+                      </span>
+                      <code className="font-mono-tech text-xs font-medium text-[#0a0a0a]">
+                        {ep.path}
+                      </code>
+                    </div>
+                    <span className="text-xs text-[#666666] sm:text-right">{ep.desc}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Copyable cURL Quickstart */}
+            <div className="flex flex-col justify-between rounded-2xl border border-[#e5e5e7] bg-[#111113] p-6 text-white lg:col-span-5">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-[#a1a1aa]">
+                    QUICK START · CURL
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyWithFeedback(
+                        'curl',
+                        `curl -X POST ${window.location.origin}/api/audit \\\n  -H "Content-Type: application/json" \\\n  -d '{"url":"https://www.wikipedia.org","viewport":"mobile"}'`,
+                      )
+                    }
+                    className="font-mono-tech inline-flex items-center gap-1.5 rounded-full bg-[#d4f22e] px-3 py-1 text-[10px] font-semibold text-[#0a0a0a] transition hover:bg-[#c6e422]"
+                  >
+                    {copiedKey === 'curl' ? (
+                      <Check className="h-3 w-3" />
+                    ) : (
+                      <Copy className="h-3 w-3" />
+                    )}
+                    {copiedKey === 'curl' ? 'Copied' : 'Copy cURL'}
+                  </button>
+                </div>
+
+                <pre className="font-mono-tech mt-4 overflow-x-auto text-xs leading-relaxed text-[#e4e4e7]">
+{`curl -X POST ${typeof window !== 'undefined' ? window.location.origin : 'https://livefix--iq33a3i7.preview.devinapps.com'}/api/audit \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "url": "https://www.wikipedia.org",
+    "viewport": "mobile"
+  }'`}
+                </pre>
+              </div>
+
+              <div className="mt-6 border-t border-[#27272a] pt-4">
+                <div className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-[#a1a1aa]">
+                  RESPONSE PAYLOAD
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#d4d4d8]">
+                  Returns verified <code className="text-[#d4f22e]">before</code> &amp;{' '}
+                  <code className="text-[#d4f22e]">after</code> scores, real PNG screenshot URLs,
+                  Chromium Web Vitals, per-call Fireworks Nexus routing telemetry, and copyable{' '}
+                  <code className="text-[#d4f22e]">css</code> /{' '}
+                  <code className="text-[#d4f22e]">prMarkdown</code> /{' '}
+                  <code className="text-[#d4f22e]">patchedHtmlUrl</code>.
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </section>
