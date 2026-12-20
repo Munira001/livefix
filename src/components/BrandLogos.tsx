@@ -7,12 +7,17 @@ export const LiveFixMark: React.FC<{ className?: string }> = ({ className = 'h-4
   </svg>
 );
 
-export const FireworksLogo: React.FC<{ className?: string }> = ({ className = 'h-4 w-4' }) => (
-  <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-    <path
-      d="M12 2L14.2 8.4L20.6 6.2L16.2 11.4L22 14.5L15.4 15.6L16.8 22L12 17.3L7.2 22L8.6 15.6L2 14.5L7.8 11.4L3.4 6.2L9.8 8.4L12 2Z"
-      fill="currentColor"
-    />
+export const FireworksLogo: React.FC<{ className?: string }> = ({ className = 'h-3.5 w-auto' }) => (
+  <svg
+    viewBox="0 0 41 20"
+    fill="currentColor"
+    role="img"
+    aria-label="Fireworks AI"
+    className={className}
+  >
+    <path d="M40.2511 19.3241L38.6912 15.5452C37.1798 15.7455 26.2387 16.7805 26.2387 16.7805C26.2387 16.7805 34.8316 9.67497 35.9227 8.8387L34.3627 5.05978L25.2252 14.1992C22.4066 17.0182 23.359 19.3254 27.3412 19.325L40.2511 19.3241Z" />
+    <path d="M12.9099 19.325C16.8921 19.3254 17.8445 17.0182 15.0259 14.1992L5.88835 5.05978L4.32835 8.8387C5.41946 9.67497 14.0123 16.7805 14.0123 16.7805C14.0123 16.7805 3.07128 15.7455 1.5599 15.5452L0 19.3241L12.9099 19.325Z" />
+    <path d="M22.8931 12.6335L27.8275 0.678162H23.7467C23.3537 2.15429 20.1255 12.6817 20.1255 12.6817C20.1255 12.6817 16.8585 2.0082 16.5044 0.678162H12.4237L17.3579 12.6335C18.8798 16.3212 21.3713 16.3212 22.8931 12.6335Z" />
   </svg>
 );
 

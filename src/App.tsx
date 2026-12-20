@@ -269,7 +269,7 @@ export default function App() {
               rel="noreferrer"
               className="inline-flex items-center gap-1.5 text-[#0a0a0a] transition hover:opacity-70"
             >
-              <FireworksLogo className="h-3.5 w-3.5 text-[#0a0a0a]" />
+              <FireworksLogo className="h-3.5 w-auto text-[#0a0a0a]" />
               <span className="font-mono-tech text-[11px] uppercase tracking-[0.12em]">
                 Fireworks Nexus
               </span>
@@ -714,7 +714,7 @@ export default function App() {
           <section className="border-t border-[#e5e5e5] pt-8">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <FireworksLogo className="h-3.5 w-3.5 text-[#0a0a0a]" />
+                <FireworksLogo className="h-3.5 w-auto text-[#0a0a0a]" />
                 <span className="font-mono-tech text-[11px] uppercase tracking-[0.14em] text-[#0a0a0a]">
                   Fireworks Nexus Routing Ledger
                 </span>
@@ -774,7 +774,7 @@ export default function App() {
           <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <FireworksLogo className="h-3.5 w-3.5 text-[#0a0a0a]" />
+                <FireworksLogo className="h-3.5 w-auto text-[#0a0a0a]" />
                 <span className="font-mono-tech text-[11px] uppercase tracking-[0.14em] text-[#0a0a0a]">
                   Cumulative Fireworks Nexus Analytics &amp; Savings
                 </span>
@@ -883,7 +883,7 @@ export default function App() {
       <footer className="border-t border-[#e5e5e5] bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-xs text-[#8f8f8f] sm:px-8">
           <div className="flex items-center gap-2 font-mono-tech text-[11px]">
-            <FireworksLogo className="h-3.5 w-3.5 text-[#0a0a0a]" />
+            <FireworksLogo className="h-3.5 w-auto text-[#0a0a0a]" />
             <span>LiveFix · Fireworks Ultra-fast Buildathon · Indie Track (Open-Weight Only)</span>
           </div>
           <a
