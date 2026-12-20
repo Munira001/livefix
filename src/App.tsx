@@ -260,19 +260,43 @@ export default function App() {
             <span>LiveFix</span>
           </a>
 
-          <div className="flex items-center gap-6">
-            {analytics && analytics.totalAudits > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setStudioTab('nexus');
-                  document.getElementById('studio')?.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className="hidden text-xs font-medium text-[#666666] transition hover:text-[#0a0a0a] sm:inline"
-              >
-                Nexus Savings ({analytics.savingsPct}%)
-              </button>
-            )}
+          <nav aria-label="Primary" className="hidden items-center gap-7 md:flex">
+            <a
+              href="#studio"
+              className="text-xs font-medium text-[#666666] transition hover:text-[#0a0a0a]"
+            >
+              Studio
+            </a>
+            <a
+              href="#how-it-works"
+              className="text-xs font-medium text-[#666666] transition hover:text-[#0a0a0a]"
+            >
+              How it Works
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                setStudioTab('nexus');
+                document.getElementById('studio')?.scrollIntoView({ behavior: 'smooth' });
+              }}
+              className="text-xs font-medium text-[#666666] transition hover:text-[#0a0a0a]"
+            >
+              {analytics && analytics.totalAudits > 0
+                ? `Nexus (${analytics.savingsPct}% saved)`
+                : 'Nexus Telemetry'}
+            </button>
+            <a
+              href="https://github.com/Munira001/livefix"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#666666] transition hover:text-[#0a0a0a]"
+            >
+              <GitHubLogo className="h-3.5 w-3.5" />
+              GitHub
+            </a>
+          </nav>
+
+          <div className="flex items-center gap-3">
             <a
               href="https://nexus.fireworks.ai"
               target="_blank"
@@ -971,6 +995,73 @@ export default function App() {
           )}
         </main>
       )}
+
+      {/* Editorial 3-Step How It Works Section */}
+      <section id="how-it-works" className="border-t border-[#ececef] bg-[#fafafa]">
+        <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <div className="font-mono-tech text-[11px] uppercase tracking-[0.2em] text-[#71717a]">
+                HOW LIVEFIX WORKS
+              </div>
+              <h2 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-[#0a0a0a] sm:text-3xl">
+                Real browser scan to verified live repair in seconds.
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="font-mono-tech inline-flex items-center gap-1.5 rounded-full border border-[#e4e4e7] bg-white px-4 py-2 text-[11px] font-medium text-[#0a0a0a] transition hover:border-[#0a0a0a]"
+            >
+              Try a Live URL
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
+            {[
+              {
+                num: '01',
+                tag: 'HEADLESS CHROMIUM',
+                title: 'Inspect the live site',
+                body: 'Loads any public URL in Desktop (1280×800) or Mobile (390×844) Chromium to measure WCAG contrast, missing landmarks/alt labels, broken links, console errors, SEO metadata, and Web Vitals.',
+              },
+              {
+                num: '02',
+                tag: 'FIREWORKS NEXUS AUTO',
+                title: 'Generate parallel patches',
+                body: 'Dispatches 3 parallel open-weight calls through Fireworks Nexus (model="auto") for accessibility CSS, DOM/SEO fixes, and diagnosis—logging real routed models, tok/s, and savings.',
+              },
+              {
+                num: '03',
+                tag: 'LIVE VERIFIED PROOF',
+                title: 'Inject, re-audit & export',
+                body: 'Injects patches straight into the live browser DOM, re-runs the full audit to prove the score jumped, and delivers MacBook/iPhone Before/After diffs, live HTML preview, and GitHub PR Markdown.',
+              },
+            ].map((step) => (
+              <div
+                key={step.num}
+                className="flex flex-col justify-between rounded-2xl border border-[#e5e5e7] bg-white p-6"
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono-tech rounded-full bg-[#d4f22e] px-2.5 py-0.5 text-[11px] font-semibold text-[#0a0a0a]">
+                      {step.num}
+                    </span>
+                    <span className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-[#8f8f8f]">
+                      {step.tag}
+                    </span>
+                  </div>
+                  <h3 className="mt-5 text-base font-semibold tracking-[-0.02em] text-[#0a0a0a]">
+                    {step.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#666666]">{step.body}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* Quiet Footer */}
       <footer className="border-t border-[#ececef] bg-white">
