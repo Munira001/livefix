@@ -117,6 +117,7 @@ export default function App() {
   const [categoryFilter, setCategoryFilter] = useState<'all' | IssueCategory>('all');
   const [patchTab, setPatchTab] = useState<'css' | 'html' | 'script' | 'pr'>('css');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [activeDocIdx, setActiveDocIdx] = useState<number>(0);
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return window.localStorage.getItem('livefix-theme') === 'dark';
@@ -1014,66 +1015,72 @@ export default function App() {
         </main>
       )}
 
-      {/* Editorial 3-Step How It Works Section */}
-      <section id="how-it-works" className="border-t border-[#ececef] bg-[#fafafa]">
-        <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <div className="font-mono-tech text-[11px] uppercase tracking-[0.2em] text-[#71717a]">
-                HOW LIVEFIX WORKS
-              </div>
-              <h2 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-[#0a0a0a] sm:text-3xl">
-                Real browser scan to verified live repair in seconds.
+      {/* Architectural Swiss-Editorial How It Works */}
+      <section id="how-it-works" className="border-t border-[#ececef] bg-white">
+        <div className="mx-auto max-w-6xl px-5 py-24 sm:px-8 sm:py-28">
+          <div className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-8">
+              <p className="font-mono-tech text-[11px] uppercase tracking-[0.2em] text-[#8f8f8f]">
+                01 — WORKFLOW
+              </p>
+              <h2 className="mt-4 text-3xl font-medium leading-[1.12] tracking-[-0.035em] text-[#0a0a0a] sm:text-[42px]">
+                From live URL to verified proof in three steps.
               </h2>
             </div>
-            <button
-              type="button"
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="font-mono-tech inline-flex items-center gap-1.5 rounded-full border border-[#e4e4e7] bg-white px-4 py-2 text-[11px] font-medium text-[#0a0a0a] transition hover:border-[#0a0a0a]"
-            >
-              Try a Live URL
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
+            <div className="lg:col-span-4 lg:text-right">
+              <button
+                type="button"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="font-mono-tech inline-flex items-center gap-2 border-b border-[#0a0a0a] pb-1 text-xs text-[#0a0a0a] transition hover:opacity-60"
+              >
+                Scan a live site
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
 
-          <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
+          <div className="mt-16 grid grid-cols-1 divide-y divide-[#ececef] border-y border-[#ececef] md:grid-cols-3 md:divide-x md:divide-y-0">
             {[
               {
                 num: '01',
-                tag: 'HEADLESS CHROMIUM',
-                title: 'Inspect the live site',
-                body: 'Loads any public URL in Desktop (1280×800) or Mobile (390×844) Chromium to measure WCAG contrast, missing landmarks/alt labels, broken links, console errors, SEO metadata, and Web Vitals.',
+                title: 'Real browser audit',
+                body: 'Headless Chromium opens the live page on Desktop or Mobile, recording WCAG contrast, DOM structure, broken links, console errors, and Web Vitals.',
+                spec: 'CHROMIUM · 1280×800 / 390×844',
               },
               {
                 num: '02',
-                tag: 'FIREWORKS NEXUS AUTO',
-                title: 'Generate parallel patches',
-                body: 'Dispatches 3 parallel open-weight calls through Fireworks Nexus (model="auto") for accessibility CSS, DOM/SEO fixes, and diagnosis—logging real routed models, tok/s, and savings.',
+                title: 'Parallel Nexus repair',
+                body: 'Three open-weight calls run concurrently through Fireworks Nexus Auto to author minimal CSS, metadata, and DOM patches with real token telemetry.',
+                spec: 'NEXUS · MODEL="AUTO" · 3× PARALLEL',
               },
               {
                 num: '03',
-                tag: 'LIVE VERIFIED PROOF',
-                title: 'Inject, re-audit & export',
-                body: 'Injects patches straight into the live browser DOM, re-runs the full audit to prove the score jumped, and delivers MacBook/iPhone Before/After diffs, live HTML preview, and GitHub PR Markdown.',
+                title: 'Live injection & proof',
+                body: 'Patches are injected into the running page, re-audited honestly, and packaged as Before/After device frames, live HTML preview, and GitHub PR Markdown.',
+                spec: 'BEFORE/AFTER PNG · HTML · PR DIFF',
               },
-            ].map((step) => (
+            ].map((step, idx) => (
               <div
                 key={step.num}
-                className="flex flex-col justify-between rounded-2xl border border-[#e5e5e7] bg-white p-6"
+                className={`flex flex-col justify-between py-10 md:py-12 ${
+                  idx === 0
+                    ? 'md:pr-10'
+                    : idx === 1
+                      ? 'md:px-10'
+                      : 'md:pl-10'
+                }`}
               >
                 <div>
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono-tech rounded-full bg-[#d4f22e] px-2.5 py-0.5 text-[11px] font-semibold text-[#0a0a0a]">
-                      {step.num}
-                    </span>
-                    <span className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-[#8f8f8f]">
-                      {step.tag}
-                    </span>
-                  </div>
-                  <h3 className="mt-5 text-base font-semibold tracking-[-0.02em] text-[#0a0a0a]">
+                  <span className="font-mono-tech text-3xl font-normal tracking-tight text-[#d4d4d8]">
+                    {step.num}
+                  </span>
+                  <h3 className="mt-6 text-lg font-medium tracking-[-0.02em] text-[#0a0a0a]">
                     {step.title}
                   </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#666666]">{step.body}</p>
+                  <p className="mt-3 text-sm leading-relaxed text-[#666666]">{step.body}</p>
+                </div>
+                <div className="font-mono-tech mt-8 pt-6 text-[10px] uppercase tracking-[0.14em] text-[#8f8f8f]">
+                  {step.spec}
                 </div>
               </div>
             ))}
@@ -1081,143 +1088,164 @@ export default function App() {
         </div>
       </section>
 
-      {/* Clean API & Developer Docs Section */}
-      <section id="docs" className="border-t border-[#ececef] bg-white">
-        <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <div className="font-mono-tech text-[11px] uppercase tracking-[0.2em] text-[#71717a]">
-                DEVELOPER DOCUMENTATION
-              </div>
-              <h2 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-[#0a0a0a] sm:text-3xl">
-                Live REST &amp; SSE API Reference
-              </h2>
-            </div>
-            <a
-              href="https://github.com/Munira001/livefix#api-reference"
-              target="_blank"
-              rel="noreferrer"
-              className="font-mono-tech inline-flex items-center gap-1.5 rounded-full border border-[#e4e4e7] bg-[#fafafa] px-4 py-2 text-[11px] font-medium text-[#0a0a0a] transition hover:border-[#0a0a0a]"
-            >
-              <GitHubLogo className="h-3.5 w-3.5" />
-              Full README on GitHub
-            </a>
-          </div>
+      {/* Architectural Interactive API Reference */}
+      <section id="docs" className="border-t border-[#ececef] bg-[#fafafa]">
+        <div className="mx-auto max-w-6xl px-5 py-24 sm:px-8 sm:py-28">
+          {(() => {
+            const origin =
+              typeof window !== 'undefined'
+                ? window.location.origin
+                : 'https://livefix--iq33a3i7.preview.devinapps.com';
+            const sampleId = result?.id || 'd5b716032d32';
+            const endpoints = [
+              {
+                method: 'POST',
+                path: '/api/audit',
+                summary: 'Run a full Chromium audit & Fireworks Nexus repair',
+                curl: `curl -X POST ${origin}/api/audit \\\n  -H "Content-Type: application/json" \\\n  -d '{"url":"https://www.wikipedia.org","viewport":"desktop"}'`,
+                response: `{
+  "id": "${sampleId}",
+  "viewport": "desktop",
+  "scoreDelta": 38,
+  "before": { "overallScore": 59, "screenshotUrl": "/screenshots/${sampleId}-before.png" },
+  "after":  { "overallScore": 97, "screenshotUrl": "/screenshots/${sampleId}-after.png" },
+  "patchedHtmlUrl": "/api/audit/${sampleId}/patched.html"
+}`,
+              },
+              {
+                method: 'GET',
+                path: '/api/audit/stream',
+                summary: 'Stream real-time SSE audit progress & final report',
+                curl: `curl -N "${origin}/api/audit/stream?url=https://www.wikipedia.org&viewport=mobile"`,
+                response: `event: progress
+data: {"step":"nexus","message":"Routing 3 parallel patches via Fireworks Nexus Auto","percent":62}
 
-          <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* Endpoints List */}
-            <div className="overflow-hidden rounded-2xl border border-[#e5e5e7] bg-white lg:col-span-7">
-              <div className="font-mono-tech border-b border-[#ececef] bg-[#fafafa] px-5 py-3 text-[10px] uppercase tracking-[0.14em] text-[#71717a]">
-                LIVE ENDPOINTS
-              </div>
-              <div className="divide-y divide-[#ececef]">
-                {[
-                  {
-                    method: 'POST',
-                    path: '/api/audit',
-                    desc: 'Run a full Chromium audit + Fireworks Nexus repair and return JSON.',
-                  },
-                  {
-                    method: 'GET',
-                    path: '/api/audit/stream?url=...&viewport=desktop|mobile',
-                    desc: 'Stream live Server-Sent Events (SSE) progress and final verified result.',
-                  },
-                  {
-                    method: 'GET',
-                    path: '/api/audit/:id/preview',
-                    desc: 'Render the live-patched HTML page inline in a browser tab.',
-                  },
-                  {
-                    method: 'GET',
-                    path: '/api/audit/:id/patched.html',
-                    desc: 'Download the full repaired HTML document with base tag preserved.',
-                  },
-                  {
-                    method: 'GET',
-                    path: '/api/analytics',
-                    desc: 'Fetch cumulative Fireworks Nexus tokens, throughput, spend & savings.',
-                  },
-                  {
-                    method: 'GET',
-                    path: '/api/health',
-                    desc: 'Verify service uptime and open-weight-only Nexus configuration.',
-                  },
-                ].map((ep) => (
-                  <div
-                    key={ep.path}
-                    className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className={`font-mono-tech rounded px-2 py-0.5 text-[10px] font-semibold ${
-                          ep.method === 'POST'
-                            ? 'bg-[#d4f22e] text-[#0a0a0a]'
-                            : 'bg-[#0a0a0a] text-white'
-                        }`}
-                      >
-                        {ep.method}
-                      </span>
-                      <code className="font-mono-tech text-xs font-medium text-[#0a0a0a]">
-                        {ep.path}
-                      </code>
-                    </div>
-                    <span className="text-xs text-[#666666] sm:text-right">{ep.desc}</span>
+event: result
+data: {"id":"${sampleId}","scoreDelta":38,"after":{"overallScore":100}}`,
+              },
+              {
+                method: 'GET',
+                path: '/api/audit/:id/preview',
+                summary: 'Open the live-repaired HTML page inline in a browser',
+                curl: `open "${origin}/api/audit/${sampleId}/preview"`,
+                response: `HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html><head><base href="https://www.wikipedia.org/" />...`,
+              },
+              {
+                method: 'GET',
+                path: '/api/analytics',
+                summary: 'Cumulative Fireworks Nexus tokens, throughput & savings',
+                curl: `curl -s ${origin}/api/analytics`,
+                response: `{
+  "totalAudits": ${analytics?.totalAudits ?? 3},
+  "totalNexusCalls": ${analytics?.totalNexusCalls ?? 9},
+  "peakTokensPerSec": ${analytics?.peakTokensPerSec ?? 380},
+  "savingsPct": ${analytics?.savingsPct ?? 78},
+  "modelsUsed": ${JSON.stringify(analytics?.modelsUsed ?? ['deepseek-v4p1-flash-1214-ultrafast'])}
+}`,
+              },
+            ];
+            const active = endpoints[activeDocIdx] || endpoints[0];
+            return (
+              <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16">
+                {/* Left Editorial Index */}
+                <div className="lg:col-span-5">
+                  <p className="font-mono-tech text-[11px] uppercase tracking-[0.2em] text-[#8f8f8f]">
+                    02 — API REFERENCE
+                  </p>
+                  <h2 className="mt-4 text-3xl font-medium leading-[1.12] tracking-[-0.035em] text-[#0a0a0a] sm:text-[38px]">
+                    Programmatic repair, one request away.
+                  </h2>
+                  <p className="mt-4 text-sm leading-relaxed text-[#666666]">
+                    Every scan, live preview, and Fireworks Nexus telemetry readout is exposed over
+                    a clean REST &amp; SSE API. Select an endpoint to inspect its live request.
+                  </p>
+
+                  <div className="mt-10 divide-y divide-[#ececef] border-y border-[#ececef]">
+                    {endpoints.map((ep, idx) => {
+                      const isSelected = idx === activeDocIdx;
+                      return (
+                        <button
+                          key={ep.path}
+                          type="button"
+                          onClick={() => setActiveDocIdx(idx)}
+                          className={`group flex w-full items-center justify-between py-4 text-left transition ${
+                            isSelected ? 'opacity-100' : 'opacity-55 hover:opacity-100'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <span
+                              className={`h-4 w-0.5 transition ${
+                                isSelected ? 'bg-[#d4f22e]' : 'bg-transparent'
+                              }`}
+                            />
+                            <span className="font-mono-tech w-10 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#8f8f8f]">
+                              {ep.method}
+                            </span>
+                            <code className="font-mono-tech text-xs font-medium text-[#0a0a0a]">
+                              {ep.path}
+                            </code>
+                          </div>
+                          <ArrowRight
+                            className={`h-3.5 w-3.5 text-[#8f8f8f] transition ${
+                              isSelected ? 'translate-x-0.5 text-[#0a0a0a]' : 'opacity-0 group-hover:opacity-100'
+                            }`}
+                          />
+                        </button>
+                      );
+                    })}
                   </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Copyable cURL Quickstart */}
-            <div className="flex flex-col justify-between rounded-2xl border border-[#e5e5e7] bg-[#111113] p-6 text-white lg:col-span-5">
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-[#a1a1aa]">
-                    QUICK START · CURL
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      copyWithFeedback(
-                        'curl',
-                        `curl -X POST ${window.location.origin}/api/audit \\\n  -H "Content-Type: application/json" \\\n  -d '{"url":"https://www.wikipedia.org","viewport":"mobile"}'`,
-                      )
-                    }
-                    className="font-mono-tech inline-flex items-center gap-1.5 rounded-full bg-[#d4f22e] px-3 py-1 text-[10px] font-semibold text-[#0a0a0a] transition hover:bg-[#c6e422]"
-                  >
-                    {copiedKey === 'curl' ? (
-                      <Check className="h-3 w-3" />
-                    ) : (
-                      <Copy className="h-3 w-3" />
-                    )}
-                    {copiedKey === 'curl' ? 'Copied' : 'Copy cURL'}
-                  </button>
                 </div>
 
-                <pre className="font-mono-tech mt-4 overflow-x-auto text-xs leading-relaxed text-[#e4e4e7]">
-{`curl -X POST ${typeof window !== 'undefined' ? window.location.origin : 'https://livefix--iq33a3i7.preview.devinapps.com'}/api/audit \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "url": "https://www.wikipedia.org",
-    "viewport": "mobile"
-  }'`}
-                </pre>
-              </div>
+                {/* Right Single-Surface Request/Response Inspector */}
+                <div className="lg:col-span-7">
+                  <div className="overflow-hidden rounded-2xl border border-[#27272a] bg-[#0e0e11] text-[#e4e4e7]">
+                    <div className="flex items-center justify-between border-b border-[#222226] px-5 py-3.5">
+                      <div className="flex items-center gap-2.5">
+                        <span className="font-mono-tech rounded bg-[#d4f22e] px-2 py-0.5 text-[10px] font-semibold text-[#0a0a0a]">
+                          {active.method}
+                        </span>
+                        <span className="font-mono-tech text-xs text-white">{active.path}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => copyWithFeedback('curl', active.curl)}
+                        className="font-mono-tech inline-flex items-center gap-1.5 text-[11px] text-[#a1a1aa] transition hover:text-white"
+                      >
+                        {copiedKey === 'curl' ? (
+                          <Check className="h-3.5 w-3.5 text-[#d4f22e]" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                        {copiedKey === 'curl' ? 'Copied' : 'Copy'}
+                      </button>
+                    </div>
 
-              <div className="mt-6 border-t border-[#27272a] pt-4">
-                <div className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-[#a1a1aa]">
-                  RESPONSE PAYLOAD
+                    <div className="border-b border-[#222226] px-5 py-4">
+                      <div className="font-mono-tech mb-2 text-[10px] uppercase tracking-[0.14em] text-[#71717a]">
+                        REQUEST · {active.summary}
+                      </div>
+                      <pre className="font-mono-tech overflow-x-auto text-xs leading-relaxed text-[#fafafa]">
+                        {active.curl}
+                      </pre>
+                    </div>
+
+                    <div className="px-5 py-4">
+                      <div className="font-mono-tech mb-2 text-[10px] uppercase tracking-[0.14em] text-[#71717a]">
+                        LIVE RESPONSE
+                      </div>
+                      <pre className="font-mono-tech overflow-x-auto text-xs leading-relaxed text-[#a1a1aa]">
+                        {active.response}
+                      </pre>
+                    </div>
+                  </div>
                 </div>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#d4d4d8]">
-                  Returns verified <code className="text-[#d4f22e]">before</code> &amp;{' '}
-                  <code className="text-[#d4f22e]">after</code> scores, real PNG screenshot URLs,
-                  Chromium Web Vitals, per-call Fireworks Nexus routing telemetry, and copyable{' '}
-                  <code className="text-[#d4f22e]">css</code> /{' '}
-                  <code className="text-[#d4f22e]">prMarkdown</code> /{' '}
-                  <code className="text-[#d4f22e]">patchedHtmlUrl</code>.
-                </p>
               </div>
-            </div>
-          </div>
+            );
+          })()}
         </div>
       </section>
 
