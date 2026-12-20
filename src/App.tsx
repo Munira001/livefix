@@ -499,7 +499,7 @@ export default function App() {
 
       {/* UNIFIED STUDIO WORKSPACE — One cohesive, elevated card with 4 focused tabs */}
       {result && (
-        <main id="studio" className="mx-auto max-w-6xl px-5 pb-20 sm:px-8">
+        <main id="studio" className="scroll-mt-20 mx-auto max-w-6xl px-5 pb-20 sm:px-8">
           <div className="overflow-hidden rounded-3xl border border-[#e4e4e7] bg-white shadow-[0_24px_70px_-30px_rgba(0,0,0,0.14)]">
             {/* Unified Studio Header */}
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#ececef] px-6 py-5 sm:px-8">
@@ -1079,7 +1079,7 @@ export default function App() {
       )}
 
       {/* Architectural Swiss-Editorial How It Works */}
-      <section id="how-it-works" className="border-t border-[#ececef] bg-white">
+      <section id="how-it-works" className="scroll-mt-16 border-t border-[#ececef] bg-white">
         <div className="mx-auto max-w-6xl px-5 py-24 sm:px-8 sm:py-28">
           <div className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12">
             <div className="lg:col-span-8">
@@ -1152,7 +1152,7 @@ export default function App() {
       </section>
 
       {/* Architectural Interactive API Reference */}
-      <section id="docs" className="border-t border-[#ececef] bg-[#fafafa]">
+      <section id="docs" className="scroll-mt-16 border-t border-[#ececef] bg-[#fafafa]">
         <div className="mx-auto max-w-6xl px-5 py-24 sm:px-8 sm:py-28">
           {(() => {
             const origin =
@@ -1342,14 +1342,6 @@ Content-Type: text/html; charset=utf-8
             >
               <GitHubLogo className="h-3.5 w-3.5" />
               <span>GitHub</span>
-            </a>
-            <a
-              href="https://app.devin.ai/sessions/d5c7e7185b054243a0368bea024b8c04"
-              target="_blank"
-              rel="noreferrer"
-              className="font-mono-tech text-[11px] text-[#666666] underline-offset-4 hover:text-[#0a0a0a] hover:underline"
-            >
-              Request changes
             </a>
           </div>
         </div>
