@@ -52,6 +52,17 @@ app.get('/api/audit/:id/patched.html', (req, res) => {
   res.sendFile(filePath);
 });
 
+app.get('/api/audit/:id/preview', (req, res) => {
+  const safeId = req.params.id.replace(/[^a-z0-9]/gi, '');
+  const filePath = path.join(PATCHED_DIR, `${safeId}.html`);
+  if (!fs.existsSync(filePath)) {
+    res.status(404).json({ error: 'Patched preview not found for this audit.' });
+    return;
+  }
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.sendFile(filePath);
+});
+
 app.get('/api/audit/:id', (req, res) => {
   const item = getAuditById(req.params.id);
   if (!item) {

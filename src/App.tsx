@@ -537,6 +537,18 @@ export default function App() {
                   {copiedKey === 'pr' ? 'PR Copied' : 'GitHub PR'}
                 </button>
 
+                {result.patchedHtmlUrl && (
+                  <a
+                    href={`/api/audit/${result.id}/preview`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-mono-tech inline-flex items-center gap-1.5 rounded-full border border-[#e4e4e7] bg-white px-3.5 py-1.5 text-[11px] text-[#0a0a0a] transition hover:border-[#0a0a0a]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Preview Fixed
+                  </a>
+                )}
+
                 <button
                   type="button"
                   onClick={() =>
@@ -748,16 +760,27 @@ export default function App() {
                       ))}
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       {result.patchedHtmlUrl && (
-                        <a
-                          href={result.patchedHtmlUrl}
-                          download
-                          className="font-mono-tech inline-flex items-center gap-1.5 rounded-full border border-[#e4e4e7] px-3.5 py-1.5 text-[11px] text-[#0a0a0a] transition hover:border-[#0a0a0a]"
-                        >
-                          <Download className="h-3.5 w-3.5" />
-                          Download Patched HTML
-                        </a>
+                        <>
+                          <a
+                            href={`/api/audit/${result.id}/preview`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-mono-tech inline-flex items-center gap-1.5 rounded-full border border-[#e4e4e7] bg-white px-3.5 py-1.5 text-[11px] text-[#0a0a0a] transition hover:border-[#0a0a0a]"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            Preview Fixed Site
+                          </a>
+                          <a
+                            href={result.patchedHtmlUrl}
+                            download
+                            className="font-mono-tech inline-flex items-center gap-1.5 rounded-full border border-[#e4e4e7] px-3.5 py-1.5 text-[11px] text-[#0a0a0a] transition hover:border-[#0a0a0a]"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            Download Patched HTML
+                          </a>
+                        </>
                       )}
                       <button
                         type="button"
@@ -779,6 +802,44 @@ export default function App() {
               {/* TAB 4: FIREWORKS NEXUS TELEMETRY (Per-Audit + Cumulative Savings) */}
               {studioTab === 'nexus' && (
                 <div className="space-y-8">
+                  {(() => {
+                    const auditModels = Array.from(
+                      new Set(result.nexusTraces.map((tr) => tr.routedModel)),
+                    );
+                    const allModels = Array.from(
+                      new Set([...(analytics?.modelsUsed ?? []), ...auditModels]),
+                    );
+                    return (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#ececef] bg-[#fafafa] px-5 py-4">
+                        <div className="flex items-center gap-3">
+                          <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#0a0a0a] text-[#d4f22e]">
+                            <FireworksLogo className="h-3.5 w-auto" />
+                          </span>
+                          <div>
+                            <div className="text-xs font-semibold text-[#0a0a0a]">
+                              {allModels.length > 1
+                                ? `Multi-Model Open-Weight Auto-Routing (${allModels.length} models)`
+                                : 'Fireworks Nexus Open-Weight Auto-Routing'}
+                            </div>
+                            <div className="font-mono-tech text-[11px] text-[#71717a]">
+                              model=&quot;auto&quot; dynamically selects the fastest open model per parallel task
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {allModels.map((m) => (
+                            <span
+                              key={m}
+                              className="font-mono-tech rounded-full border border-[#e4e4e7] bg-white px-2.5 py-1 text-[10px] font-medium text-[#0a0a0a]"
+                            >
+                              {m}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                   <div>
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
