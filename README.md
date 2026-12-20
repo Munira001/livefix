@@ -6,7 +6,7 @@
 
 Paste any public website URL. LiveFix opens it in a real headless Chromium browser, detects real accessibility, SEO, link, console, and mobile bugs, dispatches **3 parallel open-weight calls through Fireworks Nexus (`model="auto"`)**, injects the generated fixes straight into the live DOM, and re-audits the page to prove the score jumped—with **Before/After screenshots**, **live HTML preview**, and **one-click GitHub PR export**.
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-Open%20LiveFix-d4f22e?style=for-the-badge&logo=googlechrome&logoColor=0a0a0a)](https://livefix--iq33a3i7.preview.devinapps.com)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Open%20LiveFix-d4f22e?style=for-the-badge&logo=googlechrome&logoColor=0a0a0a)](https://livefix.onrender.com)
 [![Fireworks Nexus](https://img.shields.io/badge/Fireworks%20Nexus-Open--Weight%20Auto-0a0a0a?style=for-the-badge)](https://nexus.fireworks.ai)
 [![Buildathon](https://img.shields.io/badge/Fireworks%20Buildathon-Indie%20Track-111113?style=for-the-badge)](https://github.com/Munira001/livefix)
 [![License: MIT](https://img.shields.io/badge/License-MIT-e4e4e7?style=for-the-badge)](./LICENSE)
