@@ -260,7 +260,7 @@ export default function App() {
             <span>LiveFix</span>
           </a>
 
-          <nav aria-label="Primary" className="hidden items-center gap-7 md:flex">
+          <nav aria-label="Primary" className="flex items-center gap-7">
             <a
               href="#studio"
               className="text-xs font-medium text-[#666666] transition hover:text-[#0a0a0a]"
@@ -279,42 +279,7 @@ export default function App() {
             >
               Docs
             </a>
-            <button
-              type="button"
-              onClick={() => {
-                setStudioTab('nexus');
-                document.getElementById('studio')?.scrollIntoView({ behavior: 'smooth' });
-              }}
-              className="text-xs font-medium text-[#666666] transition hover:text-[#0a0a0a]"
-            >
-              {analytics && analytics.totalAudits > 0
-                ? `Nexus (${analytics.savingsPct}% saved)`
-                : 'Nexus Telemetry'}
-            </button>
-            <a
-              href="https://github.com/Munira001/livefix"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#666666] transition hover:text-[#0a0a0a]"
-            >
-              <GitHubLogo className="h-3.5 w-3.5" />
-              GitHub
-            </a>
           </nav>
-
-          <div className="flex items-center gap-3">
-            <a
-              href="https://nexus.fireworks.ai"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-full border border-[#e5e5e7] bg-[#fafafa] px-3.5 py-1.5 text-[#0a0a0a] transition hover:border-[#0a0a0a]"
-            >
-              <FireworksLogo className="h-3 w-auto text-[#0a0a0a]" />
-              <span className="font-mono-tech text-[10px] font-medium uppercase tracking-[0.12em]">
-                Fireworks Nexus
-              </span>
-            </a>
-          </div>
         </div>
       </header>
 
@@ -372,13 +337,37 @@ export default function App() {
               via Fireworks Nexus, and proves the score jumped.
             </p>
 
+            {/* Built with Fireworks Nexus + GitHub strip beneath subtitle */}
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              <a
+                href="https://nexus.fireworks.ai"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-full border border-[#e5e5e7] bg-[#fafafa] px-3.5 py-1.5 text-xs text-[#52525b] transition hover:border-[#0a0a0a] hover:text-[#0a0a0a]"
+              >
+                <span>Built with</span>
+                <FireworksLogo className="h-3 w-auto text-[#0a0a0a]" />
+                <span className="font-medium text-[#0a0a0a]">Fireworks Nexus</span>
+              </a>
+
+              <a
+                href="https://github.com/Munira001/livefix"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#e5e5e7] bg-white px-3.5 py-1.5 text-xs font-medium text-[#0a0a0a] transition hover:border-[#0a0a0a]"
+              >
+                <GitHubLogo className="h-3.5 w-3.5" />
+                <span>GitHub</span>
+              </a>
+            </div>
+
             {/* Elevated unified pill/rounded command bar */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 startAudit();
               }}
-              className="mx-auto mt-9 flex max-w-2xl flex-col gap-1.5 rounded-2xl border border-[#d4d4d8] bg-white p-1.5 shadow-[0_10px_30px_-14px_rgba(0,0,0,0.12)] transition focus-within:border-[#0a0a0a] sm:flex-row sm:items-center"
+              className="mx-auto mt-7 flex max-w-2xl flex-col gap-1.5 rounded-2xl border border-[#d4d4d8] bg-white p-1.5 shadow-[0_10px_30px_-14px_rgba(0,0,0,0.12)] transition focus-within:border-[#0a0a0a] sm:flex-row sm:items-center"
             >
               <div className="flex rounded-xl bg-[#f4f4f5] p-1">
                 <button
